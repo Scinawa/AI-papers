@@ -1,0 +1,927 @@
+\documentclass[11pt]{article}
+
+\usepackage[left=0.9in,right=0.9in,top=0.9in,bottom=0.9in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{xcolor}
+\usepackage{blkarray}
+\usepackage{ytableau}
+\usepackage{tikz}
+
+%%%% macros, matching the arXiv version (arXiv:2505.23609)
+\newcommand{\ale}[1]{\textcolor{red}{#1}}
+\newcommand{\skewsp}{\mathcal{S}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Sn}{\mathbb{S}_n}
+\newcommand{\inj}{\operatorname{inj}}
+\newcommand{\suB}{\operatorname{sub}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\tw}{\operatorname{tw}}
+\newcommand{\Irr}{\mathrm{Irr}}
+\newcommand{\bsep}{\beta_{\mathrm{sep}}}
+\newcommand{\pairs}{[n]^{\underline{2}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{openproblem}{Open problem}
+\newtheorem{example}{Example}
+% \theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+
+\title{Completeness of $k$-correlations}
+\author{Alessandro Luongo}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+	The Generalized Skew Spectrum is a family of isomorphism invariants of
+	\emph{graphs}, extending the work of Kondor and Borgwardt to
+	correlations of arbitrary order. For each $k$, the $k$-correlation is a function that captures order-$k$ correlations of a graph, in a
+	form that does not depend on how the nodes happen to be numbered. It was conjectured
+	in~\cite{mosksp} that there is a finite $k_{\max}\in O(n^2)$ such that the $k$-correlations
+	with $k<k_{\max}$ already separate all non-isomorphic graphs on $n$ nodes: they form a
+	complete left-translation invariant for functions on $\Sn/\mathbb{S}_{n-2}$.
+	This note proves the conjectures for certain kinds of hypergraphs.
+	Everything follows from one observation: \emph{a $k$-correlation is an injective
+		homomorphism count of a $k$-edge motif}. From this we show that $k$-correlations of undirected, unweighted graphs is complete for $k_{\max}\le\binom n2+1$, in fact with
+	$k_{\max}\le\min\{e,\binom n2-e\}+1$ where $e$ is the edge count. Furthermore, we show that the same holds for multi-orbit data over a finite set of values. More generally, we draw the connection with invariant theory: read as polynomials in the
+	entries of the adjacency matrix, the $k$-correlations are exactly the invariants of the symmetric group acting by relabelling, degree by degree. Completeness therefore becomes the
+	classical question of the \emph{separating degree} of that action --- the least degree at which invariant polynomials tell non-isomorphic graphs apart, with Noether's bound already guarantees that such a degree exists on generic graphs.
+\end{abstract}
+
+\section{Introduction}
+
+For a permutation $\sigma\in\Sn$ we write $\sigma(i)$ for the
+image of an element $i$ under $\sigma$. We encode a graph with
+adjacency matrix $A$ (zero diagonal) by a function $f:\Sn\to\{0,1\}$ as
+\begin{equation}\label{eq:graphfun}
+	f(\sigma) \;=\; A_{\sigma(n),\,\sigma(n-1)},\qquad \sigma\in\Sn ,
+\end{equation}
+so that $f(\sigma h)=f(\sigma)$ for $h\in\mathbb{S}_{n-2}$, and two graphs are isomorphic iff their
+functions differ by a left translation. We use the notation of \cite{mosksp}.
+
+A \emph{graph invariant} is a map $\Phi$ assigning a value, possibly a vector, to each graph
+such that isomorphic graphs receive the same value:
+\[
+	G\cong H \quad\Longrightarrow\quad \Phi(G)=\Phi(H).
+\]
+Thus, invariance means that the value does not depend on the labelling of the vertices\cite[Section~6.3]{babai1995automorphism}.
+
+An invariant is \emph{complete} if it also separates every pair of non-isomorphic graphs,
+so that the converse implication holds as well:
+\[
+	\Phi(G)=\Phi(H) \quad\Longleftrightarrow\quad G\cong H.
+\]
+A complete invariant therefore determines a graph uniquely up to isomorphism.
+
+\begin{definition}[$k$-correlation and $k$-spectrum{\cite{mosksp,kakarala,kondor2008skew,kondor2007homogeneus,kondor2008thesis}}]
+	The $k$-correlation of $f$ is
+	\begin{equation}\label{eq:kcorr}
+		\skewsp^{(k)}_f(G_{k-1}) \;=\; \frac{1}{|\Sn|}\sum_{\tilde g\in\Sn}
+		f(\tilde g)\bigotimes_{l=1}^{k-1} f(\tilde g g_l),
+		\qquad G_{k-1}=(g_1,\dots,g_{k-1})\in\Sn^{\,k-1},
+	\end{equation}
+	and the $k$-spectrum of $f$ is its Fourier transform over the last argument.
+\end{definition}
+% That transform is a
+% bijection, as the next paragraph and Remark~\ref{rem:lambda} spell out, so \emph{a statement
+%   about completeness of $k$-correlations is a statement about completeness of $k$-spectra}, and
+% we work with \eqref{eq:kcorr} throughout.
+\noindent
+In previous work~\cite{mosksp}, we conjectured that the family of $k$-correlations with
+$k<k_{\max}$, for some $k_{\max}=O(n^2)$, forms a complete graph invariant for graphs on
+$n$ vertices.
+
+\paragraph{The conjecture.} \emph{For any finite $n$ there is a finite $k_{\max}\in O(n^2)$ such that
+$\{\skewsp^{(k)}_f\}_{k<k_{\max}}$ is a complete invariant for functions on
+$\Sn/\mathbb{S}_{n-2}$.}
+
+% and $\Sn/\mathbb{S}_{n-2}$ for the coset transversal on which graph functions
+% live.
+\section{Preliminaries and notation}\label{sec:prelim}
+
+\paragraph{Notation.}
+We write $[n]=\{1,\dots,n\}$ and $\pairs=\bigl\{(i,j)\in[n]\times[n]:i\neq j\bigr\}$ for the
+ordered pairs of distinct indices; the underlined exponent is the \emph{falling factorial
+	power} $n^{\underline k}=n(n-1)\cdots(n-k+1)$ \cite{gkp}, the number of ordered $k$-tuples of
+distinct elements of $[n]$, so that $|\pairs|=n^{\underline2}=n(n-1)$. The underline is what
+separates $\pairs$ from the $n^2$ pairs of $[n]^2$; it is the notational counterpart of the zero
+diagonal of $A$. The symbol $\bigoplus$ denotes a direct sum and $\bigotimes$ a sequence of
+tensor products. $\Sn$ is the symmetric group on $[n]$, $\sigma(i)$ the image of $i$ under
+$\sigma$, and permutations are written in cycle notation; for $k<n$ we regard
+$\mathbb{S}_k\le\Sn$ as the permutations of the first $k$ indices, fixing the last $n-k$. We
+write $\Sn/\mathbb{S}_{n-2}$ and $\mathbb{S}_{n-2}\backslash\Sn$ for the left and right coset
+transversals and $\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$ for the double-coset
+transversal (Definition~\ref{def:cosets}). Two facts about them are used throughout: a coset $\sigma\mathbb{S}_{n-2}$ is
+determined by the pair $\bigl(\sigma(n),\sigma(n-1)\bigr)$, so that
+$|\Sn/\mathbb{S}_{n-2}|=n(n-1)$; and there are exactly seven double cosets
+(Appendix~\ref{apx:cosets}). Irreducible representations of $\Sn$ are written $\rho$ and
+labelled by partitions $\lambda\vdash n$; $\Irr(\Sn)$ is the set of Young orthogonal
+representations (YOR), $d_\lambda$ the dimension of $\rho_\lambda$, and $\eta<\rho$ means that
+$\eta$ is obtained by deleting one box from the Young diagram of $\rho$. YOR is \emph{adapted}
+to the chain $\Sn\supset\mathbb{S}_{n-1}\supset\cdots\supset\mathbb{S}_1$, meaning that
+$\rho\!\downarrow_{\mathbb{S}_{n-1}}=\bigoplus_{\eta<\rho}\eta$. The Fourier transform of
+$f:\Sn\to\C$ is $\hat f(\rho)=\frac1{|\Sn|}\sum_{\sigma\in\Sn}f(\sigma)\rho(\sigma)$, and for a
+subgroup $K\le\Sn$ we write $\tau_K(\rho)=\frac1{|K|}\sum_{h\in K}\rho(h)$ for the projection of
+$\rho$ onto the trivial representation of $K$. Finally
+\[
+	\Lambda_n\;=\;\bigl\{\rho\in\Irr(\Sn):\tau_{\mathbb{S}_{n-2}}(\rho)\neq0\bigr\}
+	\;=\;\bigl\{(n),\,(n-1,1),\,(n-2,2),\,(n-2,1,1)\bigr\}
+\]
+is the four-element set of \cite{mosksp}, and $m_\lambda$ is the multiplicity with which
+the trivial representation of $\mathbb{S}_{n-2}$ occurs in $\lambda$; both are derived in
+Appendix~\ref{apx:irreps}. For motifs, $\inj(H,A)$ is the number of injective homomorphisms of
+$H$ into $A$, $\suB(H,G)$ the number of (not necessarily induced) copies of $H$ in $G$, and
+$\Aut(H)$ the
+automorphism group of $H$ (Section~\ref{sec:motifdict}). We assume $n\ge4$ throughout, so that
+all four partitions above exist.
+
+
+
+\paragraph{Correlations versus spectra.}
+Passing from a $k$-correlation to a $k$-spectrum is only a change of coordinates --- the
+transform over the last argument of \eqref{eq:kcorr} is a linear bijection onto the entries that
+$\Lambda_n$ permits, by Proposition~\ref{prop:bijection} --- so a statement about completeness
+of $k$-correlations is a statement about completeness of $k$-spectra, and we work with
+\eqref{eq:kcorr} throughout.
+
+\subsection{The motif dictionary}\label{sec:motifdict}
+
+This notes rests on a single identity, which says that a $k$-correlation is the
+\emph{density of a $k$-edge pattern} in the graph. Because the whole note leans on it, we spell
+out each ingredient.
+
+% \subsubsection{Patterns, placements, and the count $\inj(H,A)$}
+
+\begin{definition}[Directed multigraph]\label{def:multigraph}
+	A \emph{directed multigraph} is a pair $H=(W,E)$ where $W$ is a finite set, the \emph{vertex
+		set}, also written $V(H):=W$, and $E=E(H)$ is a finite \emph{multiset}\footnote{an edge may be repeated} of ordered pairs
+	$(a,b)\in W\times W$, the \emph{edges}. We write
+	$|E(H)|$ for the number of edges \emph{counted with multiplicity}. We call $H$ \emph{simple} if
+	no edge repeats, no edge has $a=b$, and $(a,b)\in E$ implies $(b,a)\notin E$; a simple $H$ is
+	just an ordinary directed graph.
+\end{definition}
+
+Throughout these notes, $H$ plays the role of a small \emph{pattern} or \emph{motif}, and $m:=|V(H)|$.
+
+
+\begin{definition}[Placement]\label{def:placement}
+	A \emph{placement} of $H$ in the host vertex set $[n]$ is an \emph{injective} map
+	$\psi:V(H)\to[n]$. The hooked arrow $\psi:V(H)\hookrightarrow[n]$ is standard notation for
+	``$\psi$ is injective'', i.e.\ $\psi(u)\neq\psi(v)$ whenever $u\neq v$: distinct pattern
+	vertices are sent to distinct host nodes. Concretely a placement is an ordered choice of $m$
+	distinct nodes of the host graph, one for each vertex of the pattern, so there are exactly
+	\[
+		n(n-1)\cdots(n-m+1)\;=\;\frac{n!}{(n-m)!}
+	\]
+	placements. (Injectivity is what distinguishes this from a homomorphism count, where several
+	pattern vertices may collapse onto the same host node.)
+\end{definition}
+
+\begin{definition}[Number of injective homomorphisms $\inj(H,A)$]\label{def:inj}
+	Let $A\in\C^{n\times n}$ have zero diagonal and let $H=(W,E)$ be a directed multigraph with
+	$m=|W|\le n$. Set
+	\[
+		\inj(H,A)\;:=\;\sum_{\psi:V(H)\hookrightarrow[n]}\ \prod_{(a,b)\in E(H)}A_{\psi(a),\psi(b)} ,
+	\]
+	the product running over the edge multiset, so an edge of multiplicity $\mu$ contributes its
+	factor $\mu$ times. If $m>n$ there are no placements and $\inj(H,A):=0$.
+\end{definition}
+
+% \begin{remark}[$\inj(H,A)$ is a number]
+%   $\inj(H,A)$ is a \emph{scalar} --- one complex number for each pattern $H$ --- not a matrix and
+%   not a vector. The matrix $A$ enters only through the products of its entries. Likewise
+%   $\skewsp^{(k)}_f(G_{k-1})$ is a scalar in the single-orbit case $d=1$; for $d>1$ it is a tensor
+%   of order $k$, and Lemma~\ref{lem:dict} applies to each of its entries separately, with the
+%   pattern's edges carrying colours (Theorem~\ref{thm:multiorbit}).
+% \end{remark}
+
+\begin{definition}[Subgraph copies]\label{def:sub}
+	A \emph{copy} of a simple graph $H$ in a graph $G$ is a pair $(W,F)$ with $W\subseteq V(G)$ and
+	$F\subseteq E(G)$, every edge of $F$ having both ends in $W$, such that the graph $(W,F)$ is
+	isomorphic to $H$; we write $\suB(H,G)$ for the number of copies. Copies are \emph{not}
+	required to be induced: an edge of $G$ joining two vertices of $W$ but not lying in $F$ is
+	permitted, and simply ignored. So $\suB(P_3,K_3)=3$, the three ways of discarding one edge of
+	the triangle, even though $K_3$ contains no induced path on three vertices.
+\end{definition}
+
+\begin{remark}[What it counts, for $0/1$ data]\label{rem:counting}
+	Let $A$ be the adjacency matrix of a graph $G$ and let $H$ be \emph{simple}. Then every nonzero
+	term of Definition~\ref{def:inj} equals $1$, so $\inj(H,A)$ is the number of placements that
+	carry every edge of $H$ to an edge of $G$ --- the number of \emph{injective homomorphisms}
+	$H\to G$. Grouping placements by their image gives
+	\[
+		\inj(H,A)\;=\;|\Aut(H)|\cdot\suB(H,G),
+	\]
+	with $\suB$ as in Definition~\ref{def:sub} and $\Aut(H)$ the automorphism group of $H$: a
+	placement $\psi$ determines the copy $\bigl(\psi(V(H)),\psi(E(H))\bigr)$, and the placements
+	with a given copy $K$ as image are exactly the isomorphisms $H\to K$, of which there are
+	$|\Aut(H)|$. The copies must be the non-induced ones because Definition~\ref{def:inj}
+	constrains only the edges of $H$: nothing prevents an injective homomorphism from sending a
+	non-edge of $H$ to an edge of $G$. For example $\inj(K_3,A)=6\cdot\#\{\text{triangles of }G\}$. For a non-simple $H$ and $0/1$ data
+	the repeated factors are idempotent, $A_{ij}^2=A_{ij}$, so $\inj(H,A)=\inj(H',A)$ where $H'$ is
+	$H$ with multiplicities discarded; this is the source of the element-distinctness theorem
+	\cite[Theorem 4.5]{mosksp}.
+\end{remark}
+
+\section{Completeness}
+
+In the following lemma the vertex set $W$ will be used as a subset of $[n]=\{1,\dots,n\}$,
+because the pattern is read off from permutations of $[n]$. Those labels carry no meaning:
+renaming the vertices of $H$ leaves $\inj(H,A)$ unchanged, so all that matters is $H$ up to
+renaming --- its \emph{isomorphism type} (Corollary~\ref{cor:which}).
+
+\begin{lemma}[The correlation-motif identity]\label{lem:dict}
+	Let $f(g)=A_{g(n),g(n-1)}$ as in \eqref{eq:graphfun} and let
+	$G_{k-1}=(g_1,\dots,g_{k-1})\in\Sn^{\,k-1}$. Define $k$ ordered pairs
+	\[
+		(a_0,b_0):=(n,\,n-1),\qquad
+		(a_l,b_l):=\bigl(g_l(n),\,g_l(n-1)\bigr)\quad (l=1,\dots,k-1),
+	\]
+	one for the factor $f(\tilde g)$ and one for each factor $f(\tilde gg_l)$ of \eqref{eq:kcorr}.
+	Let $H$ be the directed multigraph of Definition~\ref{def:multigraph} with
+	\[
+		V(H)\;=\;W\;:=\;\{a_l,b_l\ :\ 0\le l\le k-1\}\ \subseteq[n],
+		\qquad
+		E(H)\;:=\;\bigl\{(a_0,b_0),\dots,(a_{k-1},b_{k-1})\bigr\}\ \text{(as a multiset)},
+	\]
+	so $H$ has exactly $k$ edges and $m:=|W|\le\min\{2k,n\}$ vertices, none isolated. Then
+	\[
+		\skewsp^{(k)}_f(G_{k-1})
+		\;=\;\frac{(n-m)!}{n!}\;\inj(H,A)
+		\;=\;\frac{1}{\#\{\text{placements}\}}\sum_{\psi:V(H)\hookrightarrow[n]}
+		\ \prod_{(a,b)\in E(H)}A_{\psi(a),\psi(b)} .
+	\]
+	That is, the $k$-correlation is exactly the \emph{average} of the edge-product of $H$ over all
+	placements of $H$ in the host --- the density of the $k$-edge pattern $H$ in $A$.
+\end{lemma}
+
+\begin{proof}
+	By \eqref{eq:graphfun}, $f(\tilde g)=A_{\tilde g(n),\tilde g(n-1)}=A_{\tilde g(a_0),\tilde
+		g(b_0)}$ and, since $(\tilde gg_l)(n)=\tilde g\bigl(g_l(n)\bigr)$ and
+	$(\tilde gg_l)(n-1)=\tilde g\bigl(g_l(n-1)\bigr)$,
+	\[
+		f(\tilde g g_l)\;=\;A_{\tilde g(a_l),\,\tilde g(b_l)},\qquad l=1,\dots,k-1 .
+	\]
+	Hence the summand of \eqref{eq:kcorr} is $\prod_{l=0}^{k-1}A_{\tilde g(a_l),\tilde g(b_l)}$,
+	which depends on $\tilde g$ only through its restriction $\tilde g|_W$. That restriction is a
+	placement in the sense of Definition~\ref{def:placement}, being the restriction of a bijection
+	to $W$; conversely every placement $\psi:W\hookrightarrow[n]$ extends to a permutation of $[n]$
+	in exactly $(n-m)!$ ways, namely by the bijections $[n]\setminus W\to[n]\setminus\psi(W)$.
+	Grouping the $n!$ permutations by their restriction therefore gives
+	\[
+		\sum_{\tilde g\in\Sn}\ \prod_{l=0}^{k-1}A_{\tilde g(a_l),\tilde g(b_l)}
+		\;=\;(n-m)!\sum_{\psi:W\hookrightarrow[n]}\ \prod_{l=0}^{k-1}A_{\psi(a_l),\psi(b_l)}
+		\;=\;(n-m)!\,\inj(H,A).
+	\]
+	Dividing by $|\Sn|=n!$ gives the first equality, and
+	$\frac{(n-m)!}{n!}=\bigl(n!/(n-m)!\bigr)^{-1}$ is the reciprocal of the number of placements
+	(Definition~\ref{def:placement}), giving the second.
+\end{proof}
+
+\begin{example}[The triangle]\label{ex:triangle}
+	Take $k=3$ and $G_2=\bigl((n{-}2,n),(n{-}2,n{-}1)\bigr)$, the pair for which
+	\cite{mosksp} already observed that the correlation counts triangles. Evaluating the
+	two permutations at $n$ and $n-1$ gives
+	$(a_1,b_1)=(n-2,n-1)$ and $(a_2,b_2)=(n,n-2)$, which together with $(a_0,b_0)=(n,n-1)$ yields
+	$W=\{n-2,n-1,n\}$, $m=3$, and $E(H)=\{(n,n{-}1),(n{-}2,n{-}1),(n,n{-}2)\}$: the triangle on
+	three vertices. So $\skewsp^{(3)}_f(G_2)=\frac{(n-3)!}{n!}\inj(K_3,A)$, and by
+	Remark~\ref{rem:counting} this is $\frac{(n-3)!}{n!}\cdot6\cdot\#\{\text{triangles}\}$ for a
+	simple graph --- proportional to the triangle count, as claimed there.
+\end{example}
+
+Three consequences fix the vocabulary used in the rest of the note.
+
+\begin{corollary}[Which motifs occur]\label{cor:which}
+	As $G_{k-1}$ ranges over $\Sn^{\,k-1}$, the multigraph $H$ ranges, up to isomorphism, over
+	\emph{all} multigraphs with exactly $k$ edges, no isolated vertices, and at most $n$ vertices.
+	Consequently $\{\skewsp^{(k)}_f\}_{k\le K}$ carries exactly the same information as
+	$\{\inj(H,A) : H \text{ a multigraph with}\le K\text{ edges and}\le n\text{ vertices}\}$.
+\end{corollary}
+
+
+\begin{proof}
+	Relabelling $W$ by $\pi\in\Sn$ leaves the sum unchanged (substitute $\tilde g\mapsto\tilde
+		g\pi^{-1}$), so only the isomorphism type matters; conversely any multigraph with $k$ edges and
+	at most $n$ vertices can be placed inside $[n]$ with one of its edges at $(n,n-1)$, which
+	determines suitable $g_1,\dots,g_{k-1}$. Restricting to $\le n$ vertices costs nothing: for a
+	pattern $F$ on more than $n$ vertices, $\inj(F,A)=0$.
+\end{proof}
+
+\begin{remark}[Element distinctness and element ordering]
+	For $\{0,1\}$-valued $f$, repeating an element of $G_{k-1}$ adds nothing (multi-edges collapse
+	because $A_{ij}^2=A_{ij}$), and the order of $G_{k-1}$ never matters (a motif is an unordered
+	edge multiset). These are \cite[Theorems 4.5 and 4.6]{mosksp}.
+\end{remark}
+
+\begin{remark}\label{rem:sevencosets}
+	Lemma~\ref{lem:dict} reproduces every motif computation done by hand in
+	\cite{mosksp}. The seven double-coset representatives of $\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$ --- the same
+	seven counted representation-theoretically in Remark~\ref{rem:sevenfour} and listed in
+	Example~\ref{ex:doublecoset} --- contribute the
+	edges $(n,n{-}1)$, $(n{-}1,n)$, $(n,n{-}2)$, $(n{-}2,n{-}1)$, $(n{-}2,n)$, $(n{-}1,n{-}2)$ and
+	$(n{-}2,n{-}3)$; the entry $\skewsp^{(3)}\bigl((n{-}2,n),(n{-}2,n{-}1)\bigr)$ is the triangle,
+	$\skewsp^{(3)}\bigl((n{-}2,n{-}1),(n{-}3,n{-}1)\bigr)$ is the $3$-star, and
+	$g=(n{-}3,n{-}1)(n{-}2,n)$ gives the disjoint edge pair --- exactly as stated there.
+\end{remark}
+
+
+% \section{Completeness for unweighted graphs}
+
+\begin{theorem}[Completeness of $k$-correlations]\label{thm:main}
+	Let $A^{(1)},A^{(2)}\in\{0,1\}^{n\times n}$ have zero diagonal, with associated functions
+	$f_1,f_2$. If $\skewsp^{(k)}_{f_1}=\skewsp^{(k)}_{f_2}$ for all $k\le\binom n2$ (undirected
+	case; $k\le n(n-1)$ in the directed case) and all arguments, then $f_1$ and $f_2$ differ by a
+	left translation, i.e.\ the graphs are isomorphic. Hence
+	\[
+		k_{\max}\;\le\;\binom n2+1\;\in\;O(n^2).
+	\]
+\end{theorem}
+
+\begin{proof}
+	Write $G_1,G_2$ for the graphs. By Corollary~\ref{cor:which} the hypothesis says
+	$\suB(H,G_1)=\suB(H,G_2)$ for every simple graph $H$ with at most $n$ vertices and at most
+	$\binom n2$ edges --- that is, for \emph{every} simple graph on at most $n$ vertices. Taking
+	$k=1$ gives $|E(G_1)|=|E(G_2)|=:e$.
+
+	Let $H$ be $G_1$ with its isolated vertices deleted, say on $m\le n$ vertices; $H$ has $e$
+	edges. Then $\suB(H,G_1)\ge1$, so $\suB(H,G_2)\ge1$: there is an injection
+	$V(H)\hookrightarrow V(G_2)$ carrying edges to edges. Its image is a subgraph of $G_2$ with $e$
+	edges, and $G_2$ has only $e$ edges in total, so the image is all of $G_2$ up to isolated
+	vertices. Therefore $G_2\cong H+(n-m)K_1\cong G_1$.
+\end{proof}
+
+\begin{proposition}[Complementation halves the bound]\label{prop:complement}
+	For any $H$, $\inj(H,\bar G)=\sum_{S\subseteq E(H)}(-1)^{|S|}\inj(H_S,G)$, where $H_S$ is $H$
+	with edge set $S$. Hence the motif counts of $G$ with at most $m$ edges determine those of
+	$\bar G$ with at most $m$ edges, and Theorem~\ref{thm:main} improves to
+	\[
+		k_{\max}\;\le\;\min\Bigl\{e,\ \tbinom n2-e\Bigr\}+1\;\le\;\tfrac12\tbinom n2+1 .
+	\]
+\end{proposition}
+
+\begin{proof}
+	Expand $\bar A_{ij}=1-A_{ij}$ inside $\inj(H,\bar G)=\sum_\psi\prod_{(a,b)\in
+			E(H)}(1-A_{\psi a,\psi b})$. Each $H_S$ keeps the full vertex set $V(H)$ and so may have
+	isolated vertices; this is harmless, since deleting one only rescales the count,
+	$\inj(H'+K_1,A)=\bigl(n-|V(H')|\bigr)\inj(H',A)$, and never changes the edge count. Apply
+	Theorem~\ref{thm:main} to whichever of $G,\bar G$ is sparser.
+\end{proof}
+
+\begin{theorem}[Multi-orbit and attributed data]\label{thm:multiorbit}
+	Let $f=(f_1,\dots,f_d):\Sn/\mathbb{S}_{n-2}\to\Sigma^d$ with $\Sigma$ finite. Then the
+	multi-orbit $k$-correlations for $k\le\binom n2$ form a complete invariant.
+\end{theorem}
+
+\begin{proof}
+	Lemma~\ref{lem:dict} applies verbatim with each factor carrying an orbit index, so the entry
+	indexed by $(i_0,\dots,i_{k-1})$ is $\inj$ of an \emph{edge-coloured} motif, colour $i_l$ on
+	edge $l$. Repeat the proof of Theorem~\ref{thm:main} with the coloured certificate
+	$H=$ the coloured graph $G_1$: a colour-preserving edge-injection between coloured graphs with
+	equal colour-wise edge counts is a colour-preserving isomorphism.
+\end{proof}
+
+Theorem~\ref{thm:multiorbit} covers every construction in the multi-orbit section of
+\cite{mosksp}
+--- self-loops, node features, edge features, multilayer graphs --- whenever the attributes
+take finitely many values.
+
+% \section{Numerical verification}
+% \label{sec:numerics}
+
+% All scripts live in \texttt{verification/} and use only \texttt{numpy}, \texttt{scipy} and
+% \texttt{networkx}. They re-derive every combinatorial claim by brute force rather than reusing
+% the theory. The three scripts below are the ones that bear on this note; the remaining scripts
+% back the companion notes and are described there.
+
+% \paragraph{\texttt{motif\_identity.py}.} Checks Lemma~\ref{lem:dict} directly against the
+% definition \eqref{eq:kcorr}, over $96$ configurations: $n\in\{4,5,6\}$, $k\in\{1,2,3,4\}$,
+% $d\in\{1,2\}$ orbits, and data that is $0/1$, symmetric $0/1$, weighted, or symmetric weighted.
+% All match to machine precision (worst error $4\cdot10^{-15}$). It also confirms left-translation
+% invariance and \cite[Theorems 4.5 and 4.6]{mosksp}.
+
+% \paragraph{\texttt{collisions.py}, certificate check.} Exhaustive over all graphs on $6$, $7$
+% and $8$ nodes (the $12346$ graphs on $8$ nodes are generated by vertex augmentation of the
+% $7$-node atlas and de-duplicated up to isomorphism). The doubly-reduced motif families fail to
+% separate $5108$ of these pairs --- those families and their collision counts are the subject of
+% the companion note --- and on every one of those pairs the script verifies the certificate of
+% Theorem~\ref{thm:main}: the motif $H=G_1$ satisfies $\inj(H,G_1)>0=\inj(H,G_2)$, using
+% $k=|E(G_1)|$ at most $22$, comfortably inside the bound $\binom82=28$. All $5108$ pairs are
+% separated.
+
+% \paragraph{\texttt{kmax\_empirical.py}.} Measures $k_{\max}(n)$ directly. By
+% Corollary~\ref{cor:which}, $k_{\max}(n)-1$ is the least $m$ for which the motif counts with at
+% most $m$ edges separate every pair of non-isomorphic $n$-vertex graphs; the script adds motifs
+% in order of edge count until the collisions vanish, exhaustively over all graphs on $n$ nodes.
+
+% \begin{center}
+%   \begin{tabular}{lrrrrr}
+%     \toprule
+%     $n$                               & $4$  & $5$  & $6$   & $7$    & $8$     \\
+%     \midrule
+%     \#graphs                          & $11$ & $34$ & $156$ & $1044$ & $12346$ \\
+%     measured $k_{\max}(n)$            & $4$  & $4$  & $4$   & $6$    & $6$     \\
+%     upper bound $\tfrac12\binom n2+1$ & $4$  & $6$  & $8$   & $11$   & $15$    \\
+%     \bottomrule
+%   \end{tabular}
+% \end{center}
+
+% \noindent
+% The measured values track $n$, not $n^2$: they sit at roughly $\tfrac34n$, against an upper
+% bound that is already a factor of two larger at $n=8$ and diverges thereafter. Collisions fall
+% off sharply --- at $n=8$, motifs with at most four edges still leave $250$ colliding pairs, and
+% the fifth edge removes all of them. The companion note pairs these measurements with a matching
+% asymptotic lower bound, and asks whether $k_{\max}(n)=\Theta(n)$.
+
+\section{Conclusions}\label{sec:conclusions}
+
+In these notes we show that the conjecture is true for undirected graphs, and we give the bounds for $k$ for multi-orbit, finite-alphabet attributed structures, with
+$k_{\max}\le\min\{e,\binom n2-e\}+1\in O(n^2)$ (Theorems~\ref{thm:main},
+\ref{thm:multiorbit}, Proposition~\ref{prop:complement}).
+
+Furthermore, in the appendix we show links between $k$ correlations and invariant theory. In particular, that $k_{\max}(n)=\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)+1$
+(Corollary~\ref{cor:reformulation}): the conjecture is a bound on a separating degree
+and nothing else. Noether's bound already gives $\bsep\le n!$, so a complete family of
+$k$-correlations was already proven to exists. The conjecture
+replaces that factorial by a polynomial. What is at stake is therefore only
+the exponent $c$ for which $\bsep\in O(n^c)$ holds --- the conjecture claims $c=2$.
+
+
+\begin{thebibliography}{99}
+
+	\bibitem{babai1995automorphism} L. Babai.
+	Automorphism groups, isomorphism, reconstruction.
+	In R. L. Graham, M. Gr\"otschel and L. Lov\'asz (eds.),
+	\emph{Handbook of Combinatorics}, Vol.\ 2, Chapter~27,
+	pp.\ 1447--1540, Elsevier, 1995.
+
+	\bibitem{mosksp} A. Bellante, M. Pl\'avala and A. Luongo.
+	The Generalized Skew Spectrum of Graphs.
+	arXiv:2505.23609, 2025.
+
+	\bibitem{derksenkemper} H. Derksen and G. Kemper.
+	\emph{Computational Invariant Theory}. Springer, 2nd ed., 2015.
+	(Noether's degree bound, and a chapter on separating invariants.)
+
+	\bibitem{gkp} R. L. Graham, D. E. Knuth and O. Patashnik.
+	\emph{Concrete Mathematics: A Foundation for Computer Science}. Addison--Wesley, 2nd ed.,
+	1994. (Falling factorial powers $x^{\underline k}$.)
+
+	\bibitem{grochowurisman} J. A. Grochow and J. Urisman.
+	Graph isomorphism and representation theory.
+	arXiv:2606.26244, 2026.
+
+	\bibitem{kakarala} R. Kakarala.
+	\emph{Triple correlation on groups}.
+	PhD thesis, University of California, Irvine, 1992.
+
+	\bibitem{kohlskraft} M. Kohls and H. Kraft.
+	Degree bounds for separating invariants.
+	\emph{Mathematical Research Letters} 17(6):1171--1182, 2010.
+
+	\bibitem{kondor2007homogeneus} R. Kondor.
+	The skew spectrum of functions on finite groups and their homogeneous spaces.
+	arXiv:0712.4259, 2007.
+
+	\bibitem{kondor2008skew} R. Kondor and K. M. Borgwardt.
+	The skew spectrum of graphs.
+	In \emph{Proceedings of the 25th International Conference on Machine Learning},
+	pp.\ 496--503, 2008.
+
+	\bibitem{kondor2008thesis} I. R. Kondor.
+	\emph{Group theoretical methods in machine learning}.
+	PhD thesis, Columbia University, 2008.
+
+	\bibitem{noether1916} E. Noether.
+	Der Endlichkeitssatz der Invarianten endlicher Gruppen.
+	\emph{Mathematische Annalen} 77:89--92, 1916.
+	(English translation by C. McLarty, arXiv:1503.07849.)
+
+	\bibitem{sagan2013symmetric} B. E. Sagan.
+	\emph{The symmetric group: representations, combinatorial algorithms, and symmetric
+		functions}. Graduate Texts in Mathematics 203, Springer, 2nd ed., 2001.
+
+	\bibitem{shapiro2026} B. Shapiro.
+	The $(n-2,2)$-spectrum of a graph.
+	arXiv:2605.17501, 2026.
+
+	\bibitem{thiery2000} N. M. Thi\'ery.
+	Algebraic invariants of graphs; a study based on computer exploration.
+	\emph{ACM SIGSAM Bulletin} 34(3):9--20, 2000.
+
+\end{thebibliography}
+
+
+\appendix
+
+\section{The symmetric group, cosets, and double cosets}\label{apx:cosets}
+
+We collect the definitions used in Section~\ref{sec:prelim}.
+
+$\Sn$ is the group of all permutations of $[n]$, so $|\Sn|=n!$. Each $\sigma\in\Sn$ is a
+bijection $\sigma:[n]\to[n]$, and besides cycle notation it is convenient to display it as an
+array,
+\[
+	\sigma \;=\;
+	\begin{blockarray}{ccccc} 1 & 2 & \cdots & n-1 & n \\
+		\begin{block}{[ccccc]}
+			\sigma(1), & \sigma(2), & \cdots & \sigma(n-1), & \sigma(n) \\
+		\end{block}
+	\end{blockarray},
+	\qquad\text{e.g.}\qquad
+	(1\,2) \;=\;
+	\begin{blockarray}{cccc} 1 & 2 & 3 & 4 \\
+		\begin{block}{[cccc]}
+			2, & 1, & 3, & 4 \\
+		\end{block}
+	\end{blockarray}
+	\ \in\ \mathbb{S}_4 .
+\]
+
+\begin{definition}[Cosets, transversals, double cosets]\label{def:cosets}
+	Let $K\le\Sn$ be a subgroup. The \emph{left cosets} $\sigma K=\{\sigma h:h\in K\}$ partition
+	$\Sn$, and a \emph{left coset transversal} $\Sn/K$ is a set containing exactly one
+	representative per coset, so that every $\sigma\in\Sn$ factors uniquely as $\sigma=yh$ with
+	$y\in\Sn/K$ and $h\in K$. Right cosets $K\sigma$ and the transversal $K\backslash\Sn$ are
+	defined symmetrically, with $\sigma=hx$. The \emph{double cosets} $K\sigma K$ likewise
+	partition $\Sn$, and a transversal $K\backslash\Sn/K$ gives a unique $z$ with
+	$\sigma=h_1zh_2$ for some $h_1,h_2\in K$.
+\end{definition}
+
+Throughout we take $K=\mathbb{S}_{n-2}$, the permutations fixing $n-1$ and $n$:
+\[
+	h \;=\;
+	\begin{blockarray}{cccc} 1 & \cdots & n-1 & n \\
+		\begin{block}{[cccc]}
+			\cdots, & \cdots, & n-1, & n \\
+		\end{block}
+	\end{blockarray}.
+\]
+A left coset $\sigma\mathbb{S}_{n-2}$ is therefore pinned down by the images of the last two
+positions alone, and the map
+\begin{equation}\label{eq:cosetpairs}
+	\Sn/\mathbb{S}_{n-2}\;\longrightarrow\;\pairs,
+	\qquad
+	\sigma\mathbb{S}_{n-2}\;\longmapsto\;\bigl(\sigma(n),\sigma(n-1)\bigr)
+\end{equation}
+is a bijection: any ordered pair of distinct indices is realised, and two permutations agreeing
+on the last two positions differ by an element of $\mathbb{S}_{n-2}$. Hence
+$|\Sn/\mathbb{S}_{n-2}|=n^{\underline2}=n(n-1)$, and the graph function \eqref{eq:graphfun}
+satisfies $f(\sigma h)=f(\sigma)$ for all $h\in\mathbb{S}_{n-2}$, i.e.\ it is a function on
+$\Sn/\mathbb{S}_{n-2}$ rather than on $\Sn$.
+
+Left multiplication by $h\in\mathbb{S}_{n-2}$ sends the coset of $\sigma$ to the coset of
+$h\sigma$, which under \eqref{eq:cosetpairs} is the pair $\bigl(h(\sigma(n)),h(\sigma(n-1))\bigr)$.
+So double cosets $\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$ correspond to
+\emph{$\mathbb{S}_{n-2}$-orbits of ordered pairs} under the entrywise action. There are seven of
+them for every $n\ge4$: two pairs drawn from $\{n-1,n\}$, namely $(n,n-1)$ and $(n-1,n)$, each
+fixed; four ``mixed'' classes with one entry in $\{n-1,n\}$ and one in $[n-2]$; and one class
+with both entries in $[n-2]$, which is a single orbit because $\mathbb{S}_{n-2}$ is transitive on
+ordered pairs of distinct elements of $[n-2]$.
+
+\begin{example}[The seven double cosets at $n=4$]\label{ex:doublecoset}
+	Take $n=4$, so $\mathbb{S}_{n-2}=\mathbb{S}_2=\{(),(1\,2)\}$ acting on $\{1,2\}$ and fixing
+	$3,4$. There are $|\mathbb{S}_4/\mathbb{S}_2|=4\cdot3=12$ cosets, i.e.\ twelve ordered pairs,
+	and $(1\,2)$ splits them into seven orbits. Reading the representatives of
+	\cite{mosksp} through \eqref{eq:cosetpairs}:
+
+	\begin{center}
+		\begin{tabular}{llcl}
+			\toprule
+			$z$ (general $n$)        & $z$ at $n=4$   & $\bigl(z(4),z(3)\bigr)$ & $\mathbb{S}_2$-orbit \\
+			\midrule
+			$()$                     & $()$           & $(4,3)$                 & $\{(4,3)\}$          \\
+			$(n{-}1,n)$              & $(3\,4)$       & $(3,4)$                 & $\{(3,4)\}$          \\
+			$(n{-}2,n{-}1)$          & $(2\,3)$       & $(4,2)$                 & $\{(4,1),(4,2)\}$    \\
+			$(n{-}2,n)$              & $(2\,4)$       & $(2,3)$                 & $\{(1,3),(2,3)\}$    \\
+			$(n{-}2,n{-}1,n)$        & $(2\,3\,4)$    & $(2,4)$                 & $\{(1,4),(2,4)\}$    \\
+			$(n{-}2,n,n{-}1)$        & $(2\,4\,3)$    & $(3,2)$                 & $\{(3,1),(3,2)\}$    \\
+			$(n{-}3,n{-}1)(n{-}2,n)$ & $(1\,3)(2\,4)$ & $(2,1)$                 & $\{(1,2),(2,1)\}$    \\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+
+	The seven orbits are distinct and account for all $1+1+2+2+2+2+2=12$ pairs, so the list is a
+	genuine double-coset transversal. The third column is exactly the list of edges
+	$(n,n{-}1)$, $(n{-}1,n)$, $(n,n{-}2)$, $(n{-}2,n{-}1)$, $(n{-}2,n)$, $(n{-}1,n{-}2)$,
+	$(n{-}2,n{-}3)$ that these representatives contribute as motifs in
+	Remark~\ref{rem:sevencosets}, specialised to $n=4$.
+\end{example}
+
+\section{Representations, adaptedness, and $\Lambda_n$}\label{apx:irreps}
+
+For fuller treatments see \cite{sagan2013symmetric}.
+
+A \emph{representation} of $\Sn$ is a map $\rho:\Sn\to U(d_\rho)$ assigning to each permutation a
+unitary $d_\rho\times d_\rho$ matrix, with $\rho(e)=I$,
+$\rho(\sigma_1\sigma_2)=\rho(\sigma_1)\rho(\sigma_2)$ and $\rho(\sigma^{-1})=\rho(\sigma)^\dagger$.
+It is \emph{irreducible} (an irrep) if it is not a direct sum of two representations of positive
+dimension. Up to equivalence the irreps of $\Sn$ are indexed by partitions
+$\lambda=(\lambda_1,\dots,\lambda_l)\vdash n$, weakly decreasing positive integers summing to
+$n$; we use $\lambda$ and $\rho_\lambda$ interchangeably. The partition $(n)$ labels the trivial
+representation $\sigma\mapsto1$. A partition is drawn as a Young diagram with $\lambda_i$ boxes
+in row $i$, for instance $(4,2,1)\vdash7$:
+\begin{center}
+	\begin{ytableau}
+		\ & \ & \ & \ \\
+		\ & \ \\
+		\ \\
+	\end{ytableau}
+\end{center}
+Filling a diagram with $1,\dots,n$ so that rows and columns increase gives a \emph{standard
+	Young tableau}, and $d_\lambda$ is the number of these, computable by the hook-length formula.
+The four dimensions we need are:
+\begin{center}
+	\begin{tabular}{lcccc}
+		\toprule
+		$\lambda$   & $(n)$ & $(n-1,1)$ & $(n-2,2)$          & $(n-2,1,1)$            \\
+		\midrule
+		$d_\lambda$ & $1$   & $n-1$     & $\frac{n(n-3)}{2}$ & $\frac{(n-1)(n-2)}{2}$ \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+We use the Young orthogonal representation, which is \emph{adapted} to the subgroup chain
+$\Sn\supset\mathbb{S}_{n-1}\supset\cdots\supset\mathbb{S}_1$: restricting $\rho\vdash k$ to
+$\mathbb{S}_{k-1}$ decomposes it into a direct sum over the partitions obtained by deleting one
+box,
+\begin{equation}\label{eq:adapted}
+	\rho\!\downarrow_{\mathbb{S}_{k-1}}(h)\;=\;\bigoplus_{\eta<\rho}\eta(h),
+	\qquad h\in\mathbb{S}_{k-1}.
+\end{equation}
+Iterating \eqref{eq:adapted} twice decomposes $\rho\vdash n$ over $\mathbb{S}_{n-2}$ into the
+$\eta\vdash n-2$ reached by deleting two boxes, one at a time. The partitions that reach the
+single row $(n-2)$, together with the routes by which they reach it, are exactly:
+\begin{center}
+	\begin{tikzpicture}[>=stealth, x=34mm, y=13mm]
+		\node (nm2)   at (1.5,0) {$(n-2)$};
+		\node (nm1)   at (1,1)   {$(n-1)$};
+		\node (nm21)  at (2,1)   {$(n-2,1)$};
+		\node (n)     at (0.5,2) {$(n)$};
+		\node (nm11)  at (1.5,2) {$(n-1,1)$};
+		\node (nm22)  at (2.5,2) {$(n-2,2)$};
+		\node (nm211) at (3.5,2) {$(n-2,1,1)$};
+		\draw[->] (nm1)   -- (nm2);
+		\draw[->] (nm21)  -- (nm2);
+		\draw[->] (n)     -- (nm1);
+		\draw[->] (nm11)  -- (nm1);
+		\draw[->] (nm11)  -- (nm21);
+		\draw[->] (nm22)  -- (nm21);
+		\draw[->] (nm211) -- (nm21);
+	\end{tikzpicture}
+\end{center}
+
+For a subgroup $K\le\Sn$ put $\tau_K(\rho)=\frac1{|K|}\sum_{h\in K}\rho(h)$. By
+\eqref{eq:adapted}, $\tau_{\mathbb{S}_{n-2}}(\rho)$ is the diagonal $0/1$ matrix that selects the
+copies of the trivial representation $(n-2)$ of $\mathbb{S}_{n-2}$ inside
+$\rho\!\downarrow_{\mathbb{S}_{n-2}}$, and in particular it vanishes unless $\rho$ reaches
+$(n-2)$ in the diagram above.
+
+\begin{proposition}[$\Lambda_n$ and its multiplicities]\label{prop:lambda}
+	For $n\ge4$,
+	\[
+		\Lambda_n\;=\;\bigl\{\rho\in\Irr(\Sn):\tau_{\mathbb{S}_{n-2}}(\rho)\neq0\bigr\}
+		\;=\;\bigl\{(n),\ (n-1,1),\ (n-2,2),\ (n-2,1,1)\bigr\},
+	\]
+	and, writing $m_\lambda$ for the number of copies of $(n-2)$ --- equivalently the number of
+	paths from $\lambda$ down to $(n-2)$, equivalently the rank of
+	$\tau_{\mathbb{S}_{n-2}}(\rho_\lambda)$ ---
+	\[
+		m_{(n)}=1,\qquad m_{(n-1,1)}=2,\qquad m_{(n-2,2)}=1,\qquad m_{(n-2,1,1)}=1 .
+	\]
+\end{proposition}
+
+\begin{proof}
+	A partition of $n$ reaches $(n-2)$ by deleting two boxes one at a time precisely when it can
+	be built from $(n-2)$ by adding two boxes, and the four listed shapes are the only such: add
+	both to the first row, giving $(n)$; add one to the first row and one to a new second row,
+	giving $(n-1,1)$, or in the other order, again $(n-1,1)$; add two to a second row, giving
+	$(n-2,2)$; add one each to a second and a third row, giving $(n-2,1,1)$. Counting the routes
+	gives the multiplicities: $(n-1,1)$ reaches $(n-2)$ both through $(n-1)$ and through
+	$(n-2,1)$, whereas $(n)$ passes only through $(n-1)$ and each of $(n-2,2)$, $(n-2,1,1)$ only
+	through $(n-2,1)$, as the diagram shows. At $n=3$ the shape $(n-2,2)$ is not a partition and
+	only three survive, which is why we assume $n\ge4$.\footnote{The multiplicities are recorded
+		correctly in \cite[Lemma 2.1]{mosksp} --- two nonzero columns for $(n-1,1)$ and one for
+		each of the others --- and in its figure of the partial Young lattice. The sentence in
+		\cite[Appendix B]{mosksp} that assigns the double occurrence to $(n-2,2)$ instead has
+		the two partitions interchanged; the count \eqref{eq:dimcount} below closes only with
+		$m_{(n-1,1)}=2$.}
+\end{proof}
+
+\paragraph{Why the $k$-spectrum and the $k$-correlation carry the same information.}
+Fix $g_1,\dots,g_{k-2}$ in \eqref{eq:kcorr} and regard the last argument as the variable,
+\[
+	q(g)\;:=\;\skewsp^{(k)}_f(g_1,\dots,g_{k-2},g)
+	\;=\;\frac{1}{|\Sn|}\sum_{\tilde g\in\Sn}
+	f(\tilde g)\otimes\Bigl(\bigotimes_{l=1}^{k-2}f(\tilde gg_l)\Bigr)\otimes f(\tilde gg).
+\]
+Only the last factor involves $g$, and by \eqref{eq:graphfun} it satisfies
+$f(\tilde ggh)=f(\tilde gg)$ for every $h\in\mathbb{S}_{n-2}$. Hence $q(gh)=q(g)$: like $f$
+itself, $q$ is right $\mathbb{S}_{n-2}$-invariant, so by \eqref{eq:cosetpairs} it is a function
+on $\Sn/\mathbb{S}_{n-2}$ carrying $n(n-1)$ values rather than $n!$. Averaging its Fourier
+transform over a coset gives, for every $\rho$,
+\begin{equation}\label{eq:tauidentity}
+	\hat q(\rho)\;=\;\hat q(\rho)\,\tau_{\mathbb{S}_{n-2}}(\rho).
+\end{equation}
+So $\hat q(\rho)$ vanishes for every $\rho\notin\Lambda_n$, and for $\rho=\lambda\in\Lambda_n$
+its nonzero entries are confined to the $m_\lambda$ columns that
+$\tau_{\mathbb{S}_{n-2}}(\rho)$ selects.
+
+\begin{proposition}[The transform over the last argument is a bijection]\label{prop:bijection}
+	The map $q\mapsto\bigl(\hat q(\lambda)\bigr)_{\lambda\in\Lambda_n}$ is a linear bijection from
+	the right $\mathbb{S}_{n-2}$-invariant functions on $\Sn$ onto the matrices supported on the
+	columns permitted by \eqref{eq:tauidentity}.
+\end{proposition}
+
+\begin{proof}
+	With the dimensions of Proposition~\ref{prop:lambda},
+	\begin{equation}\label{eq:dimcount}
+		\sum_{\lambda\in\Lambda_n}m_\lambda d_\lambda
+		\;=\;1+2(n-1)+\frac{n(n-3)}2+\frac{(n-1)(n-2)}2
+		\;=\;n(n-1)\;=\;\bigl|\Sn/\mathbb{S}_{n-2}\bigr| ,
+	\end{equation}
+	so target and source have the same dimension. The Fourier transform on $\Sn$ is injective and,
+	by \eqref{eq:tauidentity}, maps into the stated space; an injective linear map between spaces
+	of equal finite dimension is a bijection.
+\end{proof}
+
+Passing between a $k$-correlation and a $k$-spectrum is therefore a change of coordinates: it
+neither gains nor loses information. (This is a statement about information, not about
+computational cost.)
+
+\begin{remark}[The seven and the four are one fact]\label{rem:sevenfour}
+	The multiplicities also explain the other number attached to this coset space. The
+	$\mathbb{S}_{n-2}$-bi-invariant functions on $\Sn$ form an algebra whose dimension is both the
+	number of double cosets and $\sum_{\lambda}m_\lambda^2$; by Proposition~\ref{prop:lambda},
+	\[
+		\bigl|\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}\bigr|
+		\;=\;\sum_{\lambda\in\Lambda_n}m_\lambda^2\;=\;1+4+1+1\;=\;7,
+	\]
+	which is the seven representatives enumerated in Example~\ref{ex:doublecoset}. The ``seven
+	group elements'' and the ``four irreps'' of \cite{mosksp} are thus two readings of one
+	and the same decomposition: the four are the constituents, the seven the squares of their
+	multiplicities. Those seven reappear as motifs in Remark~\ref{rem:sevencosets}.
+\end{remark}
+
+
+\section{Connection with invariant theory}\label{sec:invtheory}
+
+
+\paragraph{Notation}
+It is convenient to identify a function on $\Sn/\mathbb{S}_{n-2}$ with a function
+$\varphi:\pairs\to\C$ on ordered pairs of distinct indices, $\varphi(i,j)=A_{i,j}$, so that the
+object being classified is a point of the $\Sn$-module $\C^{\pairs}$. Left translation of $f$
+then corresponds to the natural $\Sn$-action on $\pairs$, i.e.\ to relabelling nodes, and
+completeness of a family of invariants means exactly: \emph{the family separates $\Sn$-orbits on
+	$\C^{\pairs}$}. Accordingly we introduce a variable $x_{ij}$ for each $(i,j)\in\pairs$ and write
+$\C\bigl[x_{ij}:(i,j)\in\pairs\bigr]$ for the polynomial ring on which $\Sn$ acts by relabelling
+indices, $\C[V]^G$ for the subring of $G$-invariants of a $G$-module $V$, and $\C[V]^G_{\le K}$
+for those invariants of degree at most $K$. Two degrees attached to such an action are used
+throughout: the \emph{separating degree} $\bsep(G\curvearrowright V)$, the least degree at which
+invariants tell orbits apart, and the \emph{Noether number} $\beta(G\curvearrowright V)$, the
+least degree in which they generate $\C[V]^G$. Both are defined precisely in
+Definition~\ref{def:bsep}, and Section~\ref{sec:invtheory} shows that the conjecture is a
+statement about the first of them.
+
+
+\paragraph{Earlier work.}
+The invariants of Corollary~\ref{cor:algebra} form $\C\bigl[x_{ij}:(i,j)\in\pairs\bigr]^{\Sn}$, the ring of
+polynomial invariants of weighted graphs studied by Thi\'ery~\cite{thiery2000}, who described it
+completely for $n\le4$, produced a generating set for $n=5$, and used it to give algebraic
+formulations of the reconstruction problem. What Corollary~\ref{cor:algebra} contributes is not
+the ring but the identification of its degree filtration with the $k$-correlations
+of~\cite{mosksp}.
+
+That filtration has also been characterised from the direction of complexity theory. Grochow and
+Urisman~\cite{grochowurisman} study \emph{separating modules} --- permutation-invariant spaces of
+polynomials, in the spirit of geometric complexity theory --- graded by \emph{support-degree},
+the number of distinct vertices occurring in the indices of a monomial rather than the number of
+factors. Their Theorem~1.2 states that two graphs are distinguished by separating invariants of
+support-degree $\Theta(d)$ if and only if they are distinguished by the census of
+$\Theta(d)$-vertex subgraphs, and that this is strictly weaker than $\Theta(d)$-dimensional
+Weisfeiler--Leman. Corollary~\ref{cor:which} is the edge-counted counterpart of the same
+dictionary. The two gradings are not interchangeable: a motif with $K$ edges and no isolated
+vertices spans at most $2K$ vertices, but a motif on $d$ vertices carries up to $\binom d2$
+edges, and accordingly the two measures are related only by
+$\operatorname{supp-deg}\le2\deg\le O\bigl(\operatorname{supp-deg}^2\bigr)$
+\cite{grochowurisman}. A representation-theoretic refinement in the same neighbourhood, for the
+irrep $(n-2,2)$ of $\Lambda_n$, is developed by Shapiro~\cite{shapiro2026}.
+
+\subsection{$k$-correlations as invariants}
+The $k$-correlations are not only motif counts; read as polynomials in the entries of $A$ they
+are exactly the $\Sn$-invariants, degree by degree. That identification places the conjecture
+inside a standard question of invariant theory, and is what the rest of this section makes
+precise.
+
+\begin{definition}[Separating invariants, and the separating degree $\bsep$]\label{def:bsep}
+	Let a finite group $G$ act linearly on $V=\C^N$, write $\C[V]^G$ for the ring of invariant
+	polynomials and $\C[V]^G_{\le D}$ for those of degree at most $D$. A set $S\subseteq\C[V]^G$
+	\emph{separates orbits} if
+	\[
+		s(v)=s(w)\ \text{ for every }s\in S
+		\qquad\Longrightarrow\qquad
+		Gv=Gw ,
+	\]
+	that is, if the values of $S$ already determine the orbit. For $G$ finite in characteristic
+	$0$ the full ring $\C[V]^G$ does separate orbits, so the following minimum is over a nonempty
+	set and is a well-defined finite number, the \emph{separating degree}:
+	\[
+		\bsep\bigl(G\curvearrowright V\bigr)
+		\;:=\;\min\bigl\{D\ :\ \C[V]^G_{\le D}\ \text{separates orbits}\bigr\}.
+	\]
+	It is at most the Noether number $\beta(G\curvearrowright V)$, and is often much smaller ---
+	separating asks nothing of the algebra structure, only of the fibres of the invariant map. Separating invariants and the
+	quantity $\beta_{\mathrm{sep}}$ were introduced by Kohls and Kraft \cite{kohlskraft}, who
+	study the group-level constant $\beta_{\mathrm{sep}}(G)=\sup_V\bsep(G\curvearrowright V)$;
+	we always mean the module-specific one. See Derksen and Kemper \cite{derksenkemper} for a
+	textbook treatment.
+\end{definition}
+
+\begin{corollary}[Algebraic form]\label{cor:algebra}
+	With $x_{ij}$, $(i,j)\in\pairs$, the variables of Section~\ref{sec:prelim}: for each fixed
+	$G_{k-1}$ the map
+	$A\mapsto\skewsp^{(k)}_f(G_{k-1})$ is, up to a positive scalar, the $\Sn$-orbit sum of a
+	monomial of degree $k$; and as $G_{k-1}$ ranges over $\Sn^{\,k-1}$ every such orbit sum
+	arises. Since the orbit sums of the monomials of degree $k$ form a basis of the invariants of
+	degree $k$,
+	\[
+		\operatorname{span}\bigl\{\,A\mapsto\skewsp^{(k)}_f(G_{k-1})\ :\
+		k\le K,\ G_{k-1}\in\Sn^{\,k-1}\,\bigr\}
+		\;=\;\C\bigl[x_{ij}:(i,j)\in\pairs\bigr]^{\Sn}_{\le K},
+	\]
+	the $\Sn$-invariant polynomials in the entries of $A$ of degree at most $K$.
+\end{corollary}
+
+\begin{proof}
+	By Lemma~\ref{lem:dict} the correlation is $\frac{(n-m)!}{n!}\inj(H,A)$. Each placement
+	$\psi$ contributes the monomial $\prod_{(a,b)\in E(H)}x_{\psi(a),\psi(b)}$, two placements
+	contribute the same monomial exactly when they differ by an automorphism of $H$, and the
+	monomials so obtained are exactly the $\Sn$-orbit of any one of them; hence
+	$\inj(H,A)=|\Aut(H)|$ times that orbit sum. By Corollary~\ref{cor:which} every $H$ with $k$
+	edges and no isolated vertices occurs, and such $H$ correspond bijectively to the degree-$k$
+	monomials up to relabelling.
+\end{proof}
+
+\begin{corollary}[Reformulation of the conjecture]\label{cor:reformulation}
+	Let $k_{\max}(n)$ be the least $k$ such that $\{\skewsp^{(k')}_f\}_{k'<k}$ is a complete
+	invariant for functions on $\Sn/\mathbb{S}_{n-2}$. Then
+	\[
+		k_{\max}(n)\;=\;\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)+1 .
+	\]
+\end{corollary}
+
+\begin{proof}
+	Left translation of $f$ is the $\Sn$-action on $\C^{\pairs}$, so ``complete invariant'' means
+	``separates $\Sn$-orbits on $\C^{\pairs}$''. By Corollary~\ref{cor:algebra} the correlations
+	with $k\le K$ span exactly $\C[x_{ij}]^{\Sn}_{\le K}$, and two families with the same span
+	separate the same pairs of points. Hence the correlations with $k\le K$ are complete if and
+	only if $K\ge\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)$, and the least admissible
+	$k_{\max}=K+1$ is as stated.
+\end{proof}
+
+\begin{remark}[What is conjectural here, and what is not]\label{rem:conjectural}
+	Corollary~\ref{cor:reformulation} is a theorem, not a restatement of the conjecture: it is an
+	identity between two numbers, proved above. What the conjecture of \cite{mosksp}
+	asserts is a
+	\emph{bound} on the right-hand side, namely
+	$\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)\in O(n^2)$. Restricted to $\{0,1\}$-valued
+	and finite-alphabet data that bound is proved above (Theorem~\ref{thm:main},
+	Theorem~\ref{thm:multiorbit}). For arbitrary complex-valued $f$ it is still open; it is
+	discussed, together with the best bound we can prove, in the companion note \emph{Other
+		observations on $k$-correlations}.
+\end{remark}
+
+Corollary~\ref{cor:algebra} is the precise version of the Stone--Weierstrass intuition of
+\cite{mosksp}: one does not merely \emph{hope} that $k$-correlations span the invariants, they
+\emph{are} a basis of them, degree by degree. Finiteness of $k_{\max}$ is then immediate from
+Noether's degree bound \cite{noether1916}, which says that for a finite group in characteristic
+$0$ the invariants are generated in degree at most $|G|$; combined with
+Definition~\ref{def:bsep} this gives $\bsep\le\beta\le|\Sn|=n!$, so a complete family of
+$k$-correlations always exists, with $k_{\max}(n)\le n!+1$. See \cite{derksenkemper} for a
+modern proof and discussion.
+
+The conjecture therefore asserts nothing about \emph{existence}, which Noether's bound already
+gives away for free. Its entire content is a claim about the \emph{rate} at which
+$\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)$ grows with $n$: that the factorial ceiling
+$n!$ can be lowered to a quadratic $O(n^2)$ for undweighted and undirected graphs.
+
+% Only that growth rate is in dispute --- and the
+% exhaustive measurements reported in the companion note \emph{Other observations on
+%   $k$-correlations} suggest the truth is lower still, of order $n$ rather than $n^2$.
+
+
+
+
+
+\end{document}

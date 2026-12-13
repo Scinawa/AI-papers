@@ -1,0 +1,960 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------------------
+%  Fidelity of feed-forward GHZ state preparation under gate noise
+%  Numerical sanity checks for every claim: check_ghz_noise.py
+% ---------------------------------------------------------------------------
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{thmtools}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,%
+            urlcolor=blue!55!black]{hyperref}
+\usepackage[capitalise,nameinlink,noabbrev]{cleveref}
+\hypersetup{
+  pdftitle={Fidelity of Feed-Forward GHZ State Preparation under Gate Noise},
+  pdfauthor={scinawa}
+}
+
+% ------------------------------ macros -------------------------------------
+\let\ket\relax \newcommand{\ket}[1]{\lvert #1 \rangle}
+\let\bra\relax \newcommand{\bra}[1]{\langle #1 \rvert}
+\let\braket\relax \newcommand{\braket}[2]{\langle #1 \vert #2 \rangle}
+\let\ketbra\relax \newcommand{\ketbra}[2]{\lvert #1 \rangle\!\langle #2 \rvert}
+\let\proj\relax \newcommand{\proj}[1]{\ketbra{#1}{#1}}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\newcommand{\dnorm}[1]{\norm{#1}_{\diamond}}
+\newcommand{\tnorm}[1]{\norm{#1}_{1}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Stab}{Stab}
+\DeclareMathOperator*{\E}{\mathbb{E}}
+\renewcommand{\Pr}{\mathbb{P}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\ddia}{d_{\diamond}}
+\newcommand{\GHZ}{\mathrm{GHZ}}
+\newcommand{\ghz}{\ket{\GHZ_n}}
+\newcommand{\out}{\mathrm{out}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\cM}{\mathcal{M}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cU}{\mathcal{U}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\ind}[1]{\mathbf{1}[#1]}
+\newcommand{\Sig}{\Sigma_n}
+
+\declaretheorem[name=Theorem,numberwithin=section]{theorem}
+\declaretheorem[name=Lemma,sibling=theorem]{lemma}
+\declaretheorem[name=Corollary,sibling=theorem]{corollary}
+\declaretheorem[name=Proposition,sibling=theorem]{proposition}
+\declaretheorem[name=Fact,sibling=theorem]{fact}
+\declaretheorem[style=definition,name=Definition,sibling=theorem]{definition}
+\declaretheorem[style=definition,name=Protocol,sibling=theorem]{protocol}
+\declaretheorem[style=remark,name=Remark,sibling=theorem]{remark}
+
+\title{\bfseries Fidelity of Feed-Forward GHZ State Preparation\\ under Gate Noise}
+\author{Alessandro Luongo}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The $n$-qubit GHZ state can be prepared in constant depth from $n-1$ Bell
+pairs: one CNOT per pair fuses the pairs into a chain, the fused qubits are
+measured in the computational basis, and a classical parity computation on
+the outcomes determines a Pauli correction on each output qubit. We analyze
+the fidelity of this protocol when every gate is noisy. Each one-qubit gate
+is replaced by an arbitrary channel within diamond distance $\eps$ of the
+ideal gate and each two-qubit gate by one within diamond distance $\eps_2$;
+measurements and classical processing are perfect. We prove
+\[
+  1-F \;\le\; (2n-1)\,\eps+(2n-2)\,\eps_2 \;=:\; \Sig ,
+\]
+where $F$ is the fidelity of the output with $\ket{\GHZ_n}$, and we show that
+the bound is tight to first order: for an admissible dephasing instance the
+fidelity is exactly $\tfrac12\bigl(1+(1-2\eps)^{2n-1}(1-2\eps_2)^{2n-2}\bigr)$,
+so $\Sig-\Sig^2\le 1-F\le \Sig$. Under uniform depolarizing noise the
+first-order infidelity is $\tfrac{5n-3}{3}\eps+\tfrac{26n-28}{15}\eps_2$.
+The conclusion is that feed-forward does not amplify gate noise: although a
+single faulty gate can flip a measurement outcome and thereby a correction on
+a whole suffix of the output register, the infidelity is governed by the
+number of noisy locations and not by the weight of the propagated errors. The
+proofs are a hybrid argument in which measurement and feed-forward form a
+single channel, and a Pauli-propagation analysis through the Clifford
+protocol for the lower bounds.
+\end{abstract}
+
+\tableofcontents
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+% ===========================================================================
+
+The Greenberger--Horne--Zeilinger state
+$\ket{\GHZ_n}=(\ket{0^n}+\ket{1^n})/\sqrt2$~\cite{GHZ89} is a basic resource
+for multipartite nonlocality, metrology, fan-out and parity computation. A
+unitary circuit prepares it with a ladder of $n-1$ CNOT gates in depth $n-1$,
+or in depth $O(\log n)$ with a tree. With intermediate measurements and
+classical feed-forward it can be prepared in \emph{constant} depth: the
+measurement-based model of Raussendorf and Briegel~\cite{RB01} and, more
+recently, the shallow-circuit-plus-classical-controller models of
+Buhrman, Folkertsma, Loff and Neumann~\cite{BFLN24} and the dynamic-circuit
+experiments of B\"aumer et al.~\cite{Bau24} all contain this primitive. The
+separation between constant-depth quantum circuits with and without such
+long-range correlations is also the mechanism behind the unconditional
+advantages of shallow quantum circuits~\cite{BGK18,WKST19}.
+
+The protocol we study is the simplest one. Prepare $n-1$ Bell pairs
+$(a_i,b_i)$ and a seed qubit in $\ket{+}$, apply one CNOT from each output
+qubit into the next ancilla $a_i$, measure every $a_i$ in the computational
+basis, compute the prefix parities $c_j=m_1\oplus\dots\oplus m_{j-1}$ of the
+outcomes, and apply $X^{c_j}$ to the $j$-th output qubit. The circuit has
+depth five, independently of $n$.
+
+\paragraph{The question.}
+Feed-forward introduces a mechanism that unitary circuits do not have. A
+faulty gate acting on an ancilla before it is measured can flip the outcome
+$m_i$. The classical parity then flips $c_j$ for \emph{every} $j>i$, so a
+single fault produces an $X$ on an entire suffix of the output register. One
+may worry that this classical amplification of a quantum fault makes the
+adaptive protocol more fragile than its unitary counterpart. We ask: how does
+the infidelity of the output scale with the gate error rates when every gate
+is noisy, measurements are perfect, and the noise is adversarial?
+
+\paragraph{Results.}
+We work in the standard worst-case model: each one-qubit gate location is
+replaced by an arbitrary channel within diamond distance $\eps$ of the ideal
+gate and each two-qubit location by one within diamond distance $\eps_2$; the
+choice may differ from location to location and may depend on the
+measurement outcomes for the classically controlled corrections. Write
+$\Sig:=(2n-1)\eps+(2n-2)\eps_2$, where $2n-1$ and $2n-2$ are the numbers of
+one- and two-qubit locations of the protocol.
+
+\begin{theorem}[informal; \cref{thm:upper,prop:dephasing,prop:depolarizing}]
+\label{thm:informal}
+Let $\rho$ be the output of the feed-forward GHZ protocol under
+$(\eps,\eps_2)$-noisy gates and let $F=\bra{\GHZ_n}\rho\ket{\GHZ_n}$.
+\begin{itemize}
+  \item For every admissible noise, $1-F\le \tfrac12\tnorm{\rho-\proj{\GHZ_n}}\le\Sig$.
+  \item There is an admissible noise (a $Z$ error with probability $\eps$,
+    resp.\ $\eps_2$, after each gate) for which
+    $F=\tfrac12\bigl(1+(1-2\eps)^{2n-1}(1-2\eps_2)^{2n-2}\bigr)$, hence
+    $\Sig-\Sig^2\le 1-F\le\Sig$.
+  \item Under uniform depolarizing noise,
+    $1-F=\tfrac{5n-3}{3}\eps+\tfrac{26n-28}{15}\eps_2+O(\Sig^2)$.
+\end{itemize}
+\end{theorem}
+
+Thus the worst-case infidelity is, to first order, exactly the number of
+noisy locations weighted by their error rates, and the generic
+(depolarizing) infidelity is within a factor $5/6$, resp.\ $13/15$, of the
+worst case. The adaptive structure costs nothing beyond the locations it
+uses. Compared with the unitary CNOT ladder, which has one one-qubit and
+$n-1$ two-qubit locations and therefore the bound $\eps+(n-1)\eps_2$, the
+feed-forward protocol pays for its $n-1$ Bell pairs and its $n-1$
+corrections; its advantage is depth, which becomes a fidelity advantage as
+soon as idle qubits are noisy (\cref{cor:idle}).
+
+\paragraph{Techniques.}
+The upper bound is a hybrid argument over the gate locations. The point that
+requires care is that the correction layer is classically controlled, so the
+noisy and ideal corrections are not fixed channels but families of channels
+indexed by the outcome. We treat measurement, classical processing and
+correction as channels on a quantum-classical register and prove a pinching
+lemma (\cref{lem:controlled}) showing that a classically controlled location
+contributes at most the maximal error over its branches. For the lower
+bounds, the protocol is a Clifford circuit with Pauli measurements and Pauli
+corrections, so under Pauli noise every fault pattern acts on the ideal output
+as a fixed Pauli, and the fidelity is the probability that this Pauli lies in
+the stabilizer group of $\ket{\GHZ_n}$. A short propagation table
+(\cref{lem:table}) determines this Pauli for every single fault.
+
+All statements were checked numerically by exact simulation for $n\le 5$; the
+script is \texttt{check\_ghz\_noise.py}.
+
+\paragraph{Organization.}
+\Cref{sec:prelim} fixes notation and collects the facts on trace distance,
+diamond norm and stabilizers that we use. \Cref{sec:protocol} defines the
+protocol and proves its correctness. \Cref{sec:upper} proves the upper bound
+and its variants. \Cref{sec:lower} proves the matching lower bound and the
+depolarizing expansion. \Cref{sec:discussion} discusses extensions.
+
+% ===========================================================================
+\section{Preliminaries}
+\label{sec:prelim}
+% ===========================================================================
+
+\subsection{States, Paulis and the GHZ state}
+
+For $u\in\bits^n$ we write $X^u=\bigotimes_j X^{u_j}$ and
+$Z^u=\bigotimes_j Z^{u_j}$, and $\abs{u}$ for the Hamming weight. Every
+$n$-qubit Pauli operator is, up to a phase in $\{\pm1,\pm i\}$, of the form
+$X^uZ^v$. For a set $S$ of qubits, $X_S$ denotes $X$ on every qubit of $S$,
+and $X_j=X_{\{j\}}$; similarly for $Z$. The $n$-qubit GHZ state is
+$\ghz=(\ket{0^n}+\ket{1^n})/\sqrt2$. Its stabilizer group is
+\[
+  \Stab(\GHZ_n)=\bigl\langle X^{1^n},\,Z_1Z_2,\,Z_2Z_3,\dots,Z_{n-1}Z_n\bigr\rangle
+  =\{X^uZ^v:\ u\in\{0^n,1^n\},\ \abs{v}\text{ even}\}
+\]
+(see~\cite{Got97}). For a state $\rho$ on $n$ qubits we write
+$F(\rho)=\bra{\GHZ_n}\rho\ghz$ for its fidelity with $\ghz$ and
+$D(\rho,\sigma)=\tfrac12\tnorm{\rho-\sigma}$ for the trace distance.
+
+\begin{fact}[Pauli overlaps of the GHZ state]
+\label{fact:stab}
+Let $E=X^uZ^v$ with $u,v\in\bits^n$. Then $\abs{\bra{\GHZ_n}E\ghz}^2\in\{0,1\}$,
+and it equals $1$ if and only if $u\in\{0^n,1^n\}$ and $\abs{v}$ is even.
+\end{fact}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item $Z^v\ket{0^n}=\ket{0^n}$ and $Z^v\ket{1^n}=(-1)^{\abs v}\ket{1^n}$,
+    so $Z^v\ghz=(\ket{0^n}+(-1)^{\abs v}\ket{1^n})/\sqrt2$.
+  \item $X^u$ maps $\ket{0^n}\mapsto\ket{u}$ and $\ket{1^n}\mapsto\ket{\bar u}$,
+    where $\bar u=u\oplus 1^n$. Hence
+    $E\ghz=(\ket{u}+(-1)^{\abs v}\ket{\bar u})/\sqrt2$.
+  \item If $u\notin\{0^n,1^n\}$, both $\ket u$ and $\ket{\bar u}$ are orthogonal
+    to $\ket{0^n}$ and $\ket{1^n}$, and the overlap is $0$.
+  \item If $u\in\{0^n,1^n\}$, then $\{u,\bar u\}=\{0^n,1^n\}$ and the overlap is
+    $(1+(-1)^{\abs v})/2$, which is $1$ for even $\abs v$ and $0$ for odd
+    $\abs v$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{fact}[trace distance dominates infidelity to a pure state]
+\label{fact:fid}
+For every state $\rho$ and unit vector $\ket\psi$,
+$1-\bra\psi\rho\ket\psi\le D(\rho,\proj\psi)$.
+\end{fact}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item $D(\rho,\sigma)=\max\{\tr\Pi(\sigma-\rho):0\le\Pi\le I\}$
+    \cite[Thm.~9.1]{NC10}.
+  \item Choose $\Pi=\proj\psi$ and $\sigma=\proj\psi$:
+    $\tr\Pi(\sigma-\rho)=1-\bra\psi\rho\ket\psi$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Channels and the diamond norm}
+
+A channel is a completely positive trace-preserving (CPTP) map. For a
+linear map $\Phi$ on operators we use the diamond norm
+$\dnorm{\Phi}=\sup_k\sup_{\tnorm{\xi}\le1}\tnorm{(\Phi\otimes\id_k)(\xi)}$
+\cite{Kit97,AKN98,Wat18} and the \emph{diamond distance}
+$\ddia(\Phi,\Psi)=\tfrac12\dnorm{\Phi-\Psi}$. For channels,
+$\ddia(\Phi,\Psi)\le 1$. We use three standard properties
+\cite[Ch.~3]{Wat18}:
+\begin{itemize}
+  \item[(D1)] (contractivity) $\tnorm{\Lambda(\xi)}\le\tnorm{\xi}$ for every
+    channel $\Lambda$ and operator $\xi$;
+  \item[(D2)] (stability) $\ddia(\Phi\otimes\id,\Psi\otimes\id)=\ddia(\Phi,\Psi)$,
+    and $\ddia(\Lambda\circ\Phi\circ\Gamma,\Lambda\circ\Psi\circ\Gamma)\le\ddia(\Phi,\Psi)$
+    for channels $\Lambda,\Gamma$;
+  \item[(D3)] (unitary invariance) $\ddia(\cN\circ\cU,\cU)=\ddia(\cN,\id)$ for a
+    unitary channel $\cU$.
+\end{itemize}
+
+\begin{lemma}[hybrid argument]
+\label{lem:hybrid}
+Let $\mathcal A_1,\dots,\mathcal A_L$ and $\mathcal B_1,\dots,\mathcal B_L$ be channels with
+$\ddia(\mathcal A_k,\mathcal B_k)\le\eta_k$. Then for every state $\rho$,
+\[
+  D\bigl(\mathcal A_L\circ\dots\circ\mathcal A_1(\rho),\ \mathcal B_L\circ\dots\circ\mathcal B_1(\rho)\bigr)
+  \le\sum_{k=1}^L\eta_k .
+\]
+\end{lemma}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item Define the hybrids
+    $H_k=\mathcal B_L\circ\dots\circ\mathcal B_{k+1}\circ\mathcal A_k\circ\dots\circ\mathcal A_1(\rho)$
+    for $k=0,\dots,L$. Then $H_L$ is the all-$\mathcal A$ output and $H_0$ the
+    all-$\mathcal B$ output.
+  \item By the triangle inequality, $D(H_L,H_0)\le\sum_{k=1}^L D(H_k,H_{k-1})$.
+  \item Let $\sigma_{k-1}=\mathcal A_{k-1}\circ\dots\circ\mathcal A_1(\rho)$. Then
+    $H_k-H_{k-1}=\mathcal B_L\circ\dots\circ\mathcal B_{k+1}\bigl((\mathcal A_k-\mathcal B_k)(\sigma_{k-1})\bigr)$.
+  \item By (D1) and the definition of the diamond norm,
+    $\tnorm{H_k-H_{k-1}}\le\tnorm{(\mathcal A_k-\mathcal B_k)(\sigma_{k-1})}\le\dnorm{\mathcal A_k-\mathcal B_k}\le 2\eta_k$,
+    i.e.\ $D(H_k,H_{k-1})\le\eta_k$. \qedhere
+\end{itemize}
+\end{proof}
+
+The next lemma handles classically controlled gates. Let $M$ be a classical
+register with orthonormal basis $\{\ket m\}$ and $Q$ a quantum register. For
+an operator $\xi$ on $M\otimes Q$ write $\xi=\sum_{m,m'}\ketbra m{m'}\otimes\xi_{mm'}$.
+Given a family of channels $(\Lambda_m)_m$ on $Q$, the
+\emph{controlled channel} is
+\[
+  \cC[\Lambda](\xi)=\sum_m \proj m\otimes\Lambda_m(\xi_{mm}),
+\]
+which is the channel ``read $m$ from $M$, then apply $\Lambda_m$ to $Q$''.
+
+\begin{lemma}[classically controlled locations]
+\label{lem:controlled}
+If $\ddia(\Lambda_m,\Lambda'_m)\le\eta$ for every $m$, then
+\[
+  \ddia(\cC[\Lambda],\cC[\Lambda'])\le\eta .
+\]
+\end{lemma}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item Fix a reference system $R$ and an operator $\xi$ on $M\otimes Q\otimes R$
+    with blocks $\xi_{mm'}$ on $Q\otimes R$. Then
+    $\bigl((\cC[\Lambda]-\cC[\Lambda'])\otimes\id_R\bigr)(\xi)
+      =\sum_m\proj m\otimes\bigl((\Lambda_m-\Lambda'_m)\otimes\id_R\bigr)(\xi_{mm})$.
+  \item The right-hand side is block diagonal in $m$, so its trace norm is
+    $\sum_m\tnorm{((\Lambda_m-\Lambda'_m)\otimes\id_R)(\xi_{mm})}
+      \le\sum_m\dnorm{\Lambda_m-\Lambda'_m}\tnorm{\xi_{mm}}\le 2\eta\sum_m\tnorm{\xi_{mm}}$.
+  \item (Pinching.) With $\Pi_m=\proj m\otimes I$,
+    $\sum_m\tnorm{\xi_{mm}}=\tnorm{\sum_m\Pi_m\xi\Pi_m}\le\tnorm\xi$: the pinching
+    $\xi\mapsto\sum_m\Pi_m\xi\Pi_m$ is the average of the unitary conjugations
+    $\xi\mapsto U_\theta\xi U_\theta^\dagger$ with
+    $U_\theta=\sum_m e^{i\theta_m}\Pi_m$ over phases $\theta_m$ chosen so that the
+    cross terms average to zero, and the trace norm is convex and unitarily
+    invariant \cite[Problem~II.5.5]{Bha97}.
+  \item Taking the supremum over $\xi$ with $\tnorm\xi\le1$ and over $R$ gives
+    $\dnorm{\cC[\Lambda]-\cC[\Lambda']}\le2\eta$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Noise model}
+
+\begin{definition}[locations and noisy implementations]
+\label{def:noise}
+A \emph{location} is a pair $(G,S)$ of a gate $G$ and the set $S$ of qubits it
+acts on; it is a one-qubit location if $\abs S=1$ and a two-qubit location if
+$\abs S=2$. An \emph{$\eta$-noisy implementation} of the location is a channel
+$\cN$ on $S$ with $\ddia(\cN,\cU_G)\le\eta$, where $\cU_G=G\cdot G^\dagger$.
+An \emph{$(\eps,\eps_2)$-noisy run} of a protocol replaces every one-qubit
+location by an $\eps$-noisy implementation and every two-qubit location by an
+$\eps_2$-noisy implementation; the implementations are arbitrary and may differ
+from location to location. A classically controlled location applies, in the
+branch with outcome $m$, a gate $G_m$; in a noisy run each $G_m$ is replaced by
+an $\eta$-noisy implementation $\cN_m$, which may depend on $m$. Preparation of
+$\ket0$, computational-basis measurements and classical computation are ideal.
+\end{definition}
+
+Two families of noisy implementations serve as instances.
+
+\begin{fact}[diamond distance of Pauli channels]
+\label{fact:pauli}
+Let $\cP(\xi)=\sum_{P}q_P\,P\xi P^\dagger$ be a Pauli channel on $k$ qubits,
+where the sum runs over the $4^k$ Pauli operators and $q$ is a probability
+vector. Then $\ddia(\cP,\id)=1-q_I$. In particular, for every gate $G$,
+$\cP\circ\cU_G$ is a $(1-q_I)$-noisy implementation of $G$.
+\end{fact}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item (Upper bound.) $\cP-\id=\sum_{P\ne I}q_P(P\cdot P^\dagger-\id)$, and
+    each summand has $\ddia\le1$; by the triangle inequality,
+    $\ddia(\cP,\id)\le\sum_{P\ne I}q_P=1-q_I$.
+  \item (Lower bound.) Let $\ket\Phi$ be the maximally entangled state on
+    $k+k$ qubits. The vectors $\ket{\Phi_P}=(P\otimes I)\ket\Phi$ are
+    orthonormal, so
+    $(\cP\otimes\id)(\proj\Phi)-\proj\Phi=-(1-q_I)\proj\Phi+\sum_{P\ne I}q_P\proj{\Phi_P}$
+    has trace norm $(1-q_I)+\sum_{P\ne I}q_P=2(1-q_I)$.
+  \item The last claim is (D3). \qedhere
+\end{itemize}
+\end{proof}
+
+% ===========================================================================
+\section{The protocol}
+\label{sec:protocol}
+% ===========================================================================
+
+\begin{protocol}[feed-forward GHZ preparation $\cP_n$]
+\label{def:protocol}
+The register consists of a seed qubit $d$ and $n-1$ pairs $(a_i,b_i)$,
+$i=1,\dots,n-1$, all initialized in $\ket0$. The \emph{output register} is
+$\out_1=d$ and $\out_j=b_{j-1}$ for $j=2,\dots,n$. The protocol is:
+\begin{enumerate}
+  \item[(1)] \textbf{Preparation.} Apply $H$ to $d$ and to every $a_i$; then apply
+    $\mathrm{CNOT}(a_i\to b_i)$ for every $i$. This creates $\ket+_d$ and the
+    Bell pairs $\ket\Phi_{a_ib_i}=(\ket{00}+\ket{11})/\sqrt2$.
+  \item[(2)] \textbf{Fusion.} Apply $\mathrm{CNOT}(\out_i\to a_i)$ for every
+    $i=1,\dots,n-1$.
+  \item[(3)] \textbf{Measurement.} Measure $a_1,\dots,a_{n-1}$ in the
+    computational basis; call the outcome string $m=(m_1,\dots,m_{n-1})$.
+  \item[(4)] \textbf{Parity and correction.} Compute $c_1(m)=0$ and
+    $c_j(m)=m_1\oplus\dots\oplus m_{j-1}$ for $j=2,\dots,n$; apply $X^{c_j(m)}$ to
+    $\out_j$ for $j=2,\dots,n$.
+\end{enumerate}
+Each $X^{c_j}$ is a classically controlled one-qubit location. The output is
+the state of the output register.
+\end{protocol}
+
+\begin{figure}[ht]
+\centering
+\begin{quantikz}[row sep={0.55cm,between origins}, column sep=0.45cm]
+\lstick{$d$}   & \gate{H} &          & \ctrl{1} &              &                 & \rstick{$\out_1$} \\
+\lstick{$a_1$} & \gate{H} & \ctrl{1} & \targ{}  & \meter{m_1}  & \setwiretype{n} &                   \\
+\lstick{$b_1$} &          & \targ{}  & \ctrl{1} &              & \gate{X^{c_2}}  & \rstick{$\out_2$} \\
+\lstick{$a_2$} & \gate{H} & \ctrl{1} & \targ{}  & \meter{m_2}  & \setwiretype{n} &                   \\
+\lstick{$b_2$} &          & \targ{}  & \ctrl{1} &              & \gate{X^{c_3}}  & \rstick{$\out_3$} \\
+\lstick{$a_3$} & \gate{H} & \ctrl{1} & \targ{}  & \meter{m_3}  & \setwiretype{n} &                   \\
+\lstick{$b_3$} &          & \targ{}  &          &              & \gate{X^{c_4}}  & \rstick{$\out_4$}
+\end{quantikz}
+\caption{The protocol $\cP_n$ for $n=4$. Corrections are
+$c_2=m_1$, $c_3=m_1\oplus m_2$, $c_4=m_1\oplus m_2\oplus m_3$. The five layers
+(Hadamards, Bell CNOTs, fusion CNOTs, measurements, corrections) do not depend
+on $n$.}
+\label{fig:circuit}
+\end{figure}
+
+\begin{lemma}[locations]
+\label{lem:count}
+$\cP_n$ has $N_1=2n-1$ one-qubit locations ($n$ Hadamards and $n-1$
+classically controlled corrections) and $N_2=2n-2$ two-qubit locations
+($n-1$ Bell CNOTs and $n-1$ fusion CNOTs). Its depth is five for every $n$.
+\end{lemma}
+\begin{proof}
+Count the gates in \cref{def:protocol}; the five layers are those of
+\cref{fig:circuit}, since the gates within a layer act on disjoint qubits.
+\end{proof}
+
+\begin{lemma}[correctness]
+\label{lem:correct}
+In the ideal execution of $\cP_n$, every outcome $m\in\bits^{n-1}$ occurs with
+probability $2^{-(n-1)}$, the output register after step (3) is in the state
+$X^{c(m)}\ghz$ with $c(m)=(c_1(m),\dots,c_n(m))$, and the output after step (4)
+is $\ghz$.
+\end{lemma}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item After step (1) the state is
+    \[
+      \ket+_d\otimes\bigotimes_{i=1}^{n-1}\ket\Phi_{a_ib_i}
+      =2^{-n/2}\sum_{x\in\bits}\ \sum_{y\in\bits^{n-1}}
+        \ket x_d\bigotimes_{i=1}^{n-1}\ket{y_i}_{a_i}\ket{y_i}_{b_i}.
+    \]
+  \item The fusion CNOTs have controls $\out_1=d,\ \out_2=b_1,\dots,\out_{n-1}=b_{n-2}$
+    and targets $a_1,\dots,a_{n-1}$. Controls are never targets, so on a basis
+    vector the layer performs the substitution
+    $a_1\mapsto y_1\oplus x$ and $a_i\mapsto y_i\oplus y_{i-1}$ for $i\ge2$,
+    leaving $d$ and all $b_i$ unchanged.
+  \item Define $m_1=y_1\oplus x$ and $m_i=y_i\oplus y_{i-1}$ for $i\ge2$. The map
+    $(x,y)\mapsto(x,m)$ is a bijection of $\bits^n$, with inverse
+    $y_j=x\oplus m_1\oplus\dots\oplus m_j=x\oplus c_{j+1}(m)$.
+  \item Substituting, the state after step (2) is
+    \[
+      2^{-n/2}\sum_{m\in\bits^{n-1}}\ \sum_{x\in\bits}
+        \ket x_{\out_1}\ket{x\oplus c_2(m)}_{\out_2}\cdots\ket{x\oplus c_n(m)}_{\out_n}
+        \otimes\ket m_{a}
+    \]
+    \[
+      \qquad=2^{-(n-1)/2}\sum_{m\in\bits^{n-1}}\bigl(X^{c(m)}\ghz\bigr)_{\out}\otimes\ket m_a ,
+    \]
+    since $\sum_x\ket{x\oplus c_1}\cdots\ket{x\oplus c_n}=X^{c}(\ket{0^n}+\ket{1^n})$
+    and $c_1=0$.
+  \item The vectors $\ket m_a$ are orthonormal, so measuring $a$ yields $m$ with
+    probability $2^{-(n-1)}$ and leaves the output register in $X^{c(m)}\ghz$.
+  \item Step (4) applies $X^{c(m)}$, which is an involution, and returns $\ghz$.
+    \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{remark}[Pauli frame]
+\label{rem:frame}
+Since the residual error $X^{c(m)}$ is a known Pauli, step (4) can be
+replaced by classical bookkeeping (a Pauli frame~\cite{Kni05}) whenever the
+GHZ state is consumed by a Clifford circuit or by Pauli measurements. In that
+variant the protocol has $N_1=n$ one-qubit locations.
+\end{remark}
+
+% ===========================================================================
+\section{Upper bound}
+\label{sec:upper}
+% ===========================================================================
+
+\begin{theorem}[worst-case infidelity]
+\label{thm:upper}
+Let $\rho$ be the output of any $(\eps,\eps_2)$-noisy run of $\cP_n$. Then
+\[
+  1-F(\rho)\ \le\ D\bigl(\rho,\proj{\GHZ_n}\bigr)\ \le\ (2n-1)\,\eps+(2n-2)\,\eps_2=\Sig .
+\]
+\end{theorem}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item \emph{The ideal protocol as a composition of channels.} Order the
+    $L=3n-2$ gate locations of steps (1)--(2) in circuit order and let
+    $\cU_1,\dots,\cU_L$ be the corresponding unitary channels, each acting on
+    its one or two qubits and as the identity elsewhere. Let $\cM$ be the
+    measurement channel that measures $a_1,\dots,a_{n-1}$ in the computational
+    basis and writes the outcome into a classical register $M$:
+    $\cM(\xi)=\sum_m\proj m_M\otimes(\bra m_a\otimes I)\xi(\ket m_a\otimes I)$.
+    For $j=2,\dots,n$ let $\cC_j=\cC[\Lambda^{(j)}]$ be the controlled channel with
+    $\Lambda^{(j)}_m=\cU_{X^{c_j(m)}}$ on $\out_j$. Let $\mathcal T$ trace out $M$.
+    Then the ideal protocol is
+    $\Phi=\mathcal T\circ\cC_n\circ\dots\circ\cC_2\circ\cM\circ\cU_L\circ\dots\circ\cU_1$,
+    and by \cref{lem:correct}, $\Phi(\proj{0^{2n-1}})=\proj{\GHZ_n}$.
+  \item \emph{The noisy run.} By \cref{def:noise}, the noisy run is
+    $\widetilde\Phi=\mathcal T\circ\widetilde\cC_n\circ\dots\circ\widetilde\cC_2\circ\cM\circ\cN_L\circ\dots\circ\cN_1$,
+    where $\cN_k$ is an $\eps$- or $\eps_2$-noisy implementation of the $k$-th
+    gate location and $\widetilde\cC_j=\cC[\widetilde\Lambda^{(j)}]$ with
+    $\ddia(\widetilde\Lambda^{(j)}_m,\Lambda^{(j)}_m)\le\eps$ for every $m$. The maps
+    $\cM$ and $\mathcal T$ are common to both runs, and $\rho=\widetilde\Phi(\proj{0^{2n-1}})$.
+  \item \emph{Gate locations.} For each $k$, $\ddia(\cN_k,\cU_k)\le\eps$ if the
+    location is a one-qubit location and $\le\eps_2$ otherwise; by (D2) the
+    same holds after tensoring with the identity on the remaining qubits.
+  \item \emph{Correction locations.} For each $j$,
+    $\ddia(\widetilde\cC_j,\cC_j)\le\eps$ by \cref{lem:controlled}.
+  \item \emph{Hybrid.} Apply \cref{lem:hybrid} to the two compositions, with
+    $\eta=0$ for $\cM$ and $\mathcal T$. By \cref{lem:count} the sum of the
+    $\eta_k$ is $N_1\eps+N_2\eps_2=\Sig$, so $D(\rho,\proj{\GHZ_n})\le\Sig$.
+  \item \emph{Fidelity.} \Cref{fact:fid} gives $1-F(\rho)\le D(\rho,\proj{\GHZ_n})$.
+    \qedhere
+\end{itemize}
+\end{proof}
+
+The same proof gives bounds for three variants of the setting.
+
+\begin{corollary}[variants]
+\label{cor:variants}
+Let $\rho$ be the output of an $(\eps,\eps_2)$-noisy run of $\cP_n$ with the
+indicated modification. Then $1-F(\rho)\le D(\rho,\proj{\GHZ_n})$ is at most:
+\begin{itemize}
+  \item[(a)] $n\,\eps+(2n-2)\,\eps_2$, if the corrections are tracked in a
+    Pauli frame instead of being applied (\cref{rem:frame});
+  \item[(b)] $n\,\eps+(n-1)\,\eps_2+(n-1)\sqrt\delta$, if the Bell pairs are
+    not prepared by step (1) but supplied as states $\rho_i$ with
+    $\bra\Phi\rho_i\ket\Phi\ge1-\delta$; the term $(n-1)\sqrt\delta$ improves
+    to $(n-1)\delta$ if every $\rho_i$ is diagonal in the Bell basis.
+\end{itemize}
+\end{corollary}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item[(a)] Remove the $n-1$ correction locations from the hybrid.
+  \item[(b)] The hybrid now starts from the input
+    $\proj{0}_d\otimes\bigotimes_i\rho_i$ instead of
+    $\proj{0}_d\otimes\bigotimes_i\proj\Phi$, and contains the seed Hadamard, the
+    $n-1$ fusion CNOTs and the $n-1$ corrections. Replacing one $\rho_i$ by
+    $\proj\Phi$ changes the input by $D(\rho_i,\proj\Phi)$ in trace distance,
+    and the subsequent channel is contractive (D1); so $n-1$ further hybrid
+    steps of cost $D(\rho_i,\proj\Phi)$ each are added.
+    By Fuchs and van de Graaf~\cite{FvdG99},
+    $D(\rho_i,\proj\Phi)\le\sqrt{1-\bra\Phi\rho_i\ket\Phi}\le\sqrt\delta$. If
+    $\rho_i$ is Bell-diagonal, $\rho_i-\proj\Phi$ is diagonal in the Bell basis
+    with entries $-(1-\bra\Phi\rho_i\ket\Phi)$ and the other Bell weights, so
+    $D(\rho_i,\proj\Phi)=1-\bra\Phi\rho_i\ket\Phi\le\delta$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{corollary}[idle noise and the unitary ladder]
+\label{cor:idle}
+Suppose that, in addition, every qubit that is idle during a layer undergoes
+an $\eps_{\mathrm{id}}$-noisy implementation of the identity, where the
+measurement and feed-forward of $\cP_n$ count as one layer. Then the output of
+$\cP_n$ satisfies $1-F\le\Sig+(2n+1)\eps_{\mathrm{id}}$, while the output of
+the CNOT ladder $\mathrm{CNOT}(1\to2),\mathrm{CNOT}(2\to3),\dots$ applied to
+$H\ket0\otimes\ket{0^{n-1}}$ satisfies
+$1-F\le\eps+(n-1)\eps_2+(n-1)^2\eps_{\mathrm{id}}$.
+\end{corollary}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item Idle locations are one-qubit locations of the identity gate, so
+    \cref{thm:upper} applies verbatim with the enlarged list of locations;
+    only the counts change.
+  \item In the five layers of \cref{fig:circuit} the idle qubits are:
+    $b_1,\dots,b_{n-1}$ in the Hadamard layer ($n-1$), $d$ in the Bell layer
+    ($1$), none in the fusion layer, $\out_1,\dots,\out_n$ in the measurement
+    layer ($n$), and $\out_1$ in the correction layer ($1$); in total $2n+1$.
+  \item The ladder has a Hadamard layer with $n-1$ idle qubits followed by
+    $n-1$ CNOT layers with $n-2$ idle qubits each; in total
+    $(n-1)+(n-1)(n-2)=(n-1)^2$. \qedhere
+\end{itemize}
+\end{proof}
+
+Without idle noise the ladder has the smaller bound, because it has fewer
+locations. With idle noise the ladder pays $\Theta(n^2)\eps_{\mathrm{id}}$
+and $\cP_n$ pays $O(n)\eps_{\mathrm{id}}$; this is the fidelity content of the
+depth advantage.
+
+\begin{remark}[weight versus fidelity]
+\label{rem:weight}
+A single $X$ fault on $a_i$ just before its measurement flips $m_i$ and hence
+flips $c_j$ for all $j>i$; the correction layer then applies $X$ to the
+$n-i$ qubits $\out_{i+1},\dots,\out_n$. The propagated error has weight
+$n-i$, yet it costs the fidelity exactly what a weight-one fault costs: the
+hybrid argument charges each location once, whatever its downstream effect.
+The weight matters only if the GHZ state is later used in a setting that
+distinguishes error weights, such as a code.
+\end{remark}
+
+% ===========================================================================
+\section{Lower bounds}
+\label{sec:lower}
+% ===========================================================================
+
+Throughout this section the noise is \emph{Pauli noise}: location $k$ applies,
+after its ideal gate, a Pauli operator $P_k$ drawn from a distribution
+$q^{(k)}$ on the Paulis of its qubits, independently across locations. By
+\cref{fact:pauli} this is an $\eta_k$-noisy implementation with
+$\eta_k=1-q^{(k)}_I$. A \emph{fault pattern} is the tuple $f=(P_k)_k$; its
+probability is $\Pr[f]=\prod_k q^{(k)}_{P_k}$. We write $\pi_k=1-q^{(k)}_I$ for
+the probability that location $k$ is faulty, i.e.\ that $P_k\ne I$.
+
+\subsection{Pauli faults act as Paulis on the ideal output}
+
+\begin{lemma}[Pauli faults]
+\label{lem:paulifault}
+Under Pauli noise there is a map $f\mapsto E_f$ from fault patterns to
+$n$-qubit Pauli operators such that the output of $\cP_n$ is
+\[
+  \rho=\sum_f\Pr[f]\,E_f\proj{\GHZ_n}E_f^\dagger,
+  \qquad\text{hence}\qquad
+  F(\rho)=\Pr_f\bigl[E_f\in\pm\Stab(\GHZ_n)\bigr].
+\]
+Explicitly, if the faults of $f$ commuted forward to the end of step (2) equal
+the Pauli $X^{u}Z^{v}$ (up to phase), with $u=(u_{\out},u_a)$ and $v=(v_{\out},v_a)$
+split into output and ancilla parts, then
+$E_f=X^{u_{\out}}Z^{v_{\out}}X^{c(u_a)}$.
+\end{lemma}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item Fix $f$. Conditioned on $f$, the run is the ideal Clifford circuit of
+    steps (1)--(2) with the fixed Paulis $P_k$ inserted, followed by the
+    computational-basis measurement, the classical parity, and the Pauli
+    corrections.
+  \item Conjugation by a CNOT maps Paulis to Paulis:
+    $X_c\mapsto X_cX_t$, $X_t\mapsto X_t$, $Z_c\mapsto Z_c$, $Z_t\mapsto Z_cZ_t$;
+    conjugation by $H$ swaps $X$ and $Z$. Commuting every $P_k$ forward through
+    the remaining gates of steps (1)--(2), the state at the end of step (2) is
+    $P_f\ket\psi$ where $\ket\psi$ is the ideal state of \cref{lem:correct} and
+    $P_f=X^uZ^v$ is a Pauli (up to a global phase, which we drop).
+  \item By \cref{lem:correct}, $\ket\psi=2^{-(n-1)/2}\sum_{m'}X^{c(m')}\ghz\otimes\ket{m'}_a$.
+    The ancilla part $X^{u_a}Z^{v_a}$ of $P_f$ maps $\ket{m'}_a$ to
+    $\pm\ket{m'\oplus u_a}_a$. Hence
+    $P_f\ket\psi=2^{-(n-1)/2}\sum_{m'}\pm X^{u_{\out}}Z^{v_{\out}}X^{c(m')}\ghz\otimes\ket{m'\oplus u_a}_a$.
+  \item Measuring $a$ gives the outcome $m=m'\oplus u_a$, each with probability
+    $2^{-(n-1)}$, and leaves the output register in
+    $X^{u_{\out}}Z^{v_{\out}}X^{c(m\oplus u_a)}\ghz$.
+  \item Step (4) applies $X^{c(m)}$. Since $c$ is $\mathbb F_2$-linear,
+    $c(m)\oplus c(m\oplus u_a)=c(u_a)$, and since Paulis commute up to phase, the
+    final output is (up to phase)
+    $X^{u_{\out}}Z^{v_{\out}}X^{c(u_a)}\ghz=E_f\ghz$, independently of $m$.
+  \item Averaging over $f$ gives the formula for $\rho$. By \cref{fact:stab},
+    $\abs{\bra{\GHZ_n}E_f\ghz}^2=\ind{E_f\in\pm\Stab(\GHZ_n)}$, which gives the
+    formula for $F$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{The single-fault table}
+
+We call a Pauli $E$ on the output register \emph{harmless} if
+$E\in\pm\Stab(\GHZ_n)$ and \emph{harmful} otherwise. For $1\le k\le n+1$ let
+$S_k=X_{\{k,\dots,n\}}$ be the $X$ operator on the suffix starting at $\out_k$,
+with $S_{n+1}=I$ and $S_1=X^{1^n}$. By \cref{fact:stab}: $S_1$ and $S_{n+1}$
+are harmless and $S_k$ is harmful for $2\le k\le n$; $X_j$ is harmful (for
+$n\ge2$); $Z_j$ is harmful; $Z_jZ_{j+1}$ is harmless.
+
+\begin{lemma}[propagation of single faults]
+\label{lem:table}
+Let $f$ consist of a single fault $P$ at one location. \Cref{tab:prop} lists
+$E_f$ (up to phase) for $P\in\{X,Z\}$ on each qubit of the location; for a
+product $P\otimes Q$ on a two-qubit location, $E_f$ is the product of the
+entries, and $E_f$ for $P=Y$ is the product of the entries for $X$ and $Z$.
+\end{lemma}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{llll}
+\toprule
+Location & Qubit & $X$ fault $\mapsto E_f$ & $Z$ fault $\mapsto E_f$ \\
+\midrule
+$H$ on $d$                        & $d$      & $I$        & $Z_1$     \\
+$H$ on $a_i$                      & $a_i$    & $I$        & $Z_i$     \\
+$\mathrm{CNOT}(a_i\to b_i)$       & $a_i$    & $S_{i+1}$  & $Z_i$     \\
+                                  & $b_i$    & $S_{i+1}$  & $Z_{i+1}$ \\
+$\mathrm{CNOT}(\out_i\to a_i)$    & $\out_i$ & $X_i$      & $Z_i$     \\
+                                  & $a_i$    & $S_{i+1}$  & $I$       \\
+$X^{c_j}$ on $\out_j$             & $\out_j$ & $X_j$      & $Z_j$     \\
+\bottomrule
+\end{tabular}
+\caption{Output Pauli $E_f$ produced by a single fault inserted immediately
+after the indicated location ($1\le i\le n-1$, $2\le j\le n$).}
+\label{tab:prop}
+\end{table}
+
+\begin{proof}
+We use the CNOT rules of \cref{lem:paulifault} and three observations.
+\begin{itemize}
+  \item[(O1)] By \cref{lem:paulifault}, an $X$ on $a_i$ at the end of step (2)
+    contributes $X^{c(e_i)}$, and $c_j(e_i)=1$ iff $j\ge i+1$; so it contributes
+    $S_{i+1}$. A $Z$ on $a_i$ at the end of step (2) contributes nothing.
+  \item[(O2)] A Pauli on $\out_j$ at the end of step (2) contributes itself.
+  \item[(O3)] The map from faults to $E_f$ is multiplicative up to phase, since
+    conjugation by Cliffords is a homomorphism and $u_a\mapsto X^{c(u_a)}$ is
+    linear. It therefore suffices to treat $X$ and $Z$ on each qubit.
+\end{itemize}
+We now go through the rows.
+\begin{itemize}
+  \item \emph{$H$ on $d$.} The next gate is $\mathrm{CNOT}(d\to a_1)$ with $d$ as
+    control. $X_d\mapsto X_dX_{a_1}$, which by (O1)--(O2) gives
+    $X_1S_2=S_1=X^{1^n}$; up to the stabilizer $X^{1^n}$ this is $I$, and we
+    record $I$. $Z_d\mapsto Z_d$, which gives $Z_1$.
+  \item \emph{$H$ on $a_i$.} The next gates are $\mathrm{CNOT}(a_i\to b_i)$
+    (control $a_i$) and then $\mathrm{CNOT}(\out_i\to a_i)$ (target $a_i$); if
+    $i\le n-2$, the qubit $b_i=\out_{i+1}$ is the control of
+    $\mathrm{CNOT}(\out_{i+1}\to a_{i+1})$.
+    $X_{a_i}\mapsto X_{a_i}X_{b_i}$. The factor $X_{a_i}$ survives the fusion CNOT
+    (it is on the target) and gives $S_{i+1}$ by (O1). The factor $X_{b_i}$
+    gives $X_{i+1}X_{a_{i+1}}\mapsto X_{i+1}S_{i+2}=S_{i+1}$ if $i\le n-2$, and
+    $X_n=S_n=S_{i+1}$ if $i=n-1$. The product is $S_{i+1}S_{i+1}=I$.
+    $Z_{a_i}\mapsto Z_{a_i}$ through the Bell CNOT (control), then
+    $Z_{a_i}\mapsto Z_{\out_i}Z_{a_i}$ through the fusion CNOT (target); by
+    (O1)--(O2) this gives $Z_i$.
+  \item \emph{$\mathrm{CNOT}(a_i\to b_i)$.} On $a_i$: $X_{a_i}$ survives the
+    fusion CNOT and gives $S_{i+1}$; $Z_{a_i}\mapsto Z_{\out_i}Z_{a_i}$ gives
+    $Z_i$. On $b_i$: $X_{b_i}$ gives $S_{i+1}$ as computed in the previous row;
+    $Z_{b_i}$ is on a control (or on no further gate) and gives $Z_{i+1}$.
+  \item \emph{$\mathrm{CNOT}(\out_i\to a_i)$.} The qubit $\out_i$ is on no
+    further gate of step (2), so $X_{\out_i}\mapsto X_i$ and $Z_{\out_i}\mapsto Z_i$
+    by (O2). On $a_i$, (O1) gives $S_{i+1}$ for $X$ and $I$ for $Z$.
+  \item \emph{$X^{c_j}$ on $\out_j$.} The fault is applied after the correction
+    and acts directly on the output: $X_j$, resp.\ $Z_j$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{corollary}[harmless single faults]
+\label{cor:harmless}
+The non-identity Paulis whose single fault at a location is harmless are:
+$\{X\}$ for each of the $n$ Hadamard locations; $\{XX,YY,ZZ\}$ for each Bell
+CNOT; $\{IZ\}$ for the fusion CNOT $\mathrm{CNOT}(\out_i\to a_i)$ with $i\ge2$,
+and $\{IZ,XX,XY\}$ for $i=1$; and none for the correction locations.
+Consequently the fraction $h_k$ of harmful non-identity Paulis at location
+$k$ is $2/3$ at each Hadamard, $1$ at each correction, $12/15$ at each Bell
+CNOT and at the first fusion CNOT, and $14/15$ at each other fusion CNOT.
+\end{corollary}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item Hadamards: by \cref{tab:prop}, $X\mapsto I$ (harmless), $Z\mapsto Z_i$
+    and $Y\mapsto Z_i$ (harmful, odd $Z$-weight).
+  \item Bell CNOT: the entries multiply to $XX\mapsto S_{i+1}^2=I$,
+    $ZZ\mapsto Z_iZ_{i+1}$, $YY\mapsto S_{i+1}^2Z_iZ_{i+1}=Z_iZ_{i+1}$, all harmless.
+    Every other non-identity $P\otimes Q$ yields either a single $S_{i+1}$ with
+    $2\le i+1\le n$ or a $Z$-part of weight one, hence is harmful. These three
+    are exactly the stabilizers of the Bell pair, as they must be.
+  \item Fusion CNOT: $IZ\mapsto I$ is harmless. $XX$ and $XY$ map to
+    $X_iS_{i+1}=S_i$, harmless iff $i=1$. Every other non-identity $P\otimes Q$
+    yields $X_i$ alone, a single $S_{i+1}$, or a $Z$-part of weight one; all are
+    harmful.
+  \item Corrections: $X_j$, $Z_j$ and $X_jZ_j$ are all harmful.
+  \item The fractions follow by counting over the $3$, resp.\ $15$,
+    non-identity Paulis. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{A matching instance}
+
+\begin{proposition}[the bound of \cref{thm:upper} is tight to first order]
+\label{prop:dephasing}
+Consider the Pauli noise that applies, after each one-qubit gate, $Z$ to its
+qubit with probability $\eps$, and after each CNOT, $Z$ to the control qubit
+with probability $\eps_2$. This is an $(\eps,\eps_2)$-noisy run of $\cP_n$,
+and its output satisfies
+\[
+  F(\rho)=\tfrac12\Bigl(1+(1-2\eps)^{2n-1}(1-2\eps_2)^{2n-2}\Bigr),
+  \qquad\text{hence}\qquad
+  \Sig-\Sig^2\ \le\ 1-F(\rho)\ \le\ \Sig .
+\]
+\end{proposition}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item \emph{Admissibility.} Each location applies a Pauli channel with
+    $q_I=1-\eps$ (resp.\ $1-\eps_2$) after the ideal gate; by \cref{fact:pauli}
+    this is an $\eps$- (resp.\ $\eps_2$-) noisy implementation.
+  \item \emph{Every fault is a single output $Z$.} The faults of this instance
+    are $Z$ on $d$ after $H$, $Z$ on $a_i$ after $H$, $Z$ on $a_i$ after the
+    Bell CNOT (its control), $Z$ on $\out_i$ after the fusion CNOT (its
+    control), and $Z$ on $\out_j$ after the correction. By \cref{tab:prop}
+    these give $E_f=Z_1,Z_i,Z_i,Z_i,Z_j$ respectively. None of them touches
+    the ancilla $X$-part, so no outcome is flipped.
+  \item \emph{Multiple faults.} By multiplicativity (O3), a fault pattern $f$
+    with $t(f)$ faults gives $E_f=Z^{v(f)}$ with $\abs{v(f)}\equiv t(f)\pmod 2$,
+    because each fault contributes one factor $Z_i$ and $Z_i^2=I$.
+  \item \emph{Fidelity.} By \cref{lem:paulifault,fact:stab},
+    $F(\rho)=\Pr_f[\abs{v(f)}\text{ even}]=\Pr[t(f)\text{ even}]$. The faults are
+    independent Bernoulli variables with parameters $\pi_k\in\{\eps,\eps_2\}$,
+    and $\Pr[t\text{ even}]=\tfrac12\bigl(1+\prod_k(1-2\pi_k)\bigr)$, since
+    $\E[(-1)^t]=\prod_k(1-2\pi_k)$. With the counts of \cref{lem:count} this is
+    the claimed formula.
+  \item \emph{Two-sided bound.} The upper bound is \cref{thm:upper}. For the
+    lower bound, $1-2x\le e^{-2x}$ gives
+    $1-F(\rho)\ge\tfrac12\bigl(1-e^{-2\Sig}\bigr)$, and $1-e^{-y}\ge y-y^2/2$
+    for $y\ge0$ gives $\tfrac12(1-e^{-2\Sig})\ge\Sig-\Sig^2$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Uniform depolarizing noise}
+
+\begin{proposition}[depolarizing noise]
+\label{prop:depolarizing}
+Consider the Pauli noise that applies, after each one-qubit gate, a uniformly
+random non-identity Pauli with probability $\eps$, and after each CNOT a
+uniformly random non-identity two-qubit Pauli with probability $\eps_2$. This
+is an $(\eps,\eps_2)$-noisy run of $\cP_n$, and its output satisfies
+\[
+  \Bigl|\,1-F(\rho)-\Bigl(\tfrac{5n-3}{3}\,\eps+\tfrac{26n-28}{15}\,\eps_2\Bigr)\Bigr|
+  \ \le\ \tfrac32\,\Sig^2 .
+\]
+\end{proposition}
+\begin{proof}\leavevmode
+\begin{itemize}
+  \item \emph{Admissibility.} As in \cref{prop:dephasing}, by \cref{fact:pauli}.
+  \item \emph{Decomposition by the number of faults.} By
+    \cref{lem:paulifault}, $1-F(\rho)=\Pr_f[E_f\text{ harmful}]$. Split
+    according to the number $t(f)$ of faulty locations:
+    $\Pr[E_f\text{ harmful}]=A+B$ with
+    $A=\Pr[E_f\text{ harmful},\,t=1]$ and $B=\Pr[E_f\text{ harmful},\,t\ge2]$.
+  \item \emph{Single faults.} Conditioned on location $k$ being the only
+    faulty one, the fault is a uniformly random non-identity Pauli at $k$, which
+    is harmful with probability $h_k$ (\cref{cor:harmless}). Hence
+    $A=\sum_k h_k\,\pi_k\prod_{l\ne k}(1-\pi_l)$, and since
+    $1-\Sig\le\prod_{l\ne k}(1-\pi_l)\le1$,
+    \[
+      (1-\Sig)\sum_k h_k\pi_k\ \le\ A\ \le\ \sum_k h_k\pi_k .
+    \]
+  \item \emph{The first-order sum.} By \cref{cor:harmless,lem:count},
+    \[
+      \sum_k h_k\pi_k
+      =\Bigl(\tfrac23\,n+(n-1)\Bigr)\eps
+       +\Bigl(\tfrac{12}{15}(n-1)+\tfrac{12}{15}+\tfrac{14}{15}(n-2)\Bigr)\eps_2
+      =\tfrac{5n-3}{3}\,\eps+\tfrac{26n-28}{15}\,\eps_2 .
+    \]
+  \item \emph{Two or more faults.} $0\le B\le\Pr[t\ge2]\le\sum_{k<l}\pi_k\pi_l\le\tfrac12\Sig^2$
+    by the union bound over pairs.
+  \item \emph{Conclusion.} Since $\sum_k h_k\pi_k\le\Sig$, the error of
+    approximating $1-F(\rho)=A+B$ by $\sum_kh_k\pi_k$ is at most
+    $\Sig\cdot\Sig+\tfrac12\Sig^2=\tfrac32\Sig^2$. \qedhere
+\end{itemize}
+\end{proof}
+
+For large $n$ the first-order coefficients $\tfrac{5n-3}{3}$ and
+$\tfrac{26n-28}{15}$ are $5/6$ and $13/15$ of the worst-case coefficients
+$2n-1$ and $2n-2$. The shortfall is accounted for by the harmless faults of
+\cref{cor:harmless}: an $X$ after a Hadamard (it fixes $\ket+$), a Bell-pair
+stabilizer after a Bell CNOT, and a $Z$ on an ancilla that is about to be
+measured.
+
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ===========================================================================
+
+\paragraph{What the bounds say.}
+In the worst-case model the infidelity of the feed-forward GHZ protocol is,
+to first order, the sum of the error rates of its $4n-3$ locations, and
+dephasing noise attains this. Adaptivity neither helps nor hurts: the
+classical amplification of a flipped outcome into a high-weight $X$ error
+is invisible to the fidelity, because the hybrid argument charges each
+location once regardless of what the location's error does downstream
+(\cref{rem:weight}). The comparison with the unitary ladder is therefore a
+pure counting question: the ladder has $n$ locations and $\cP_n$ has $4n-3$
+(or $3n-2$ with a Pauli frame), while the ladder has $\Theta(n^2)$ idle
+locations and $\cP_n$ has $O(n)$ (\cref{cor:idle}). Which protocol gives the
+better GHZ state is decided by the ratio of idle to gate error.
+
+\paragraph{Measurement errors.}
+A measurement with symmetric readout error $p$ is exactly an ideal
+measurement preceded by the channel ``apply $X$ with probability $p$'', which
+is $p$-noisy by \cref{fact:pauli}. \Cref{thm:upper} therefore extends to
+$1-F\le\Sig+(n-1)p$ for readout error $p$ on each ancilla, and by
+\cref{tab:prop} (row $\mathrm{CNOT}(\out_i\to a_i)$, qubit $a_i$, fault $X$)
+each such fault yields $S_{i+1}$, which is harmful for every $i$, so the term
+$(n-1)p$ is also attained to first order.
+
+\paragraph{Beyond this model.}
+We assumed independent noise per location. Correlated noise across locations
+of the same layer, leakage, and the latency of the classical processing (which
+turns into idle noise on the output register and is captured by
+$\eps_{\mathrm{id}}$ in \cref{cor:idle} only if the measurement-and-feedback
+layer is assigned its true duration) are not treated here. The hybrid
+argument extends verbatim to any protocol whose ideal execution produces the
+target state in every outcome branch, with the location count of that
+protocol; the lower-bound analysis extends to any Clifford protocol with
+Pauli corrections via the corresponding propagation table.
+
+\begin{thebibliography}{99}
+
+\bibitem{AKN98}
+D.~Aharonov, A.~Kitaev, and N.~Nisan.
+\newblock Quantum circuits with mixed states.
+\newblock In \emph{Proceedings of the 30th ACM Symposium on Theory of Computing (STOC)}, pages 20--30, 1998.
+
+\bibitem{Bau24}
+E.~B\"aumer, V.~Tripathi, D.~S. Wang, P.~Rall, E.~H. Chen, S.~Majumder, A.~Seif, and Z.~K. Minev.
+\newblock Efficient long-range entanglement using dynamic circuits.
+\newblock \emph{PRX Quantum}, 5:030339, 2024.
+
+\bibitem{Bha97}
+R.~Bhatia.
+\newblock \emph{Matrix Analysis}, volume 169 of \emph{Graduate Texts in Mathematics}.
+\newblock Springer, 1997.
+
+\bibitem{BGK18}
+S.~Bravyi, D.~Gosset, and R.~K\"onig.
+\newblock Quantum advantage with shallow circuits.
+\newblock \emph{Science}, 362(6412):308--311, 2018.
+
+\bibitem{BFLN24}
+H.~Buhrman, M.~Folkertsma, B.~Loff, and N.~M.~P. Neumann.
+\newblock State preparation by shallow circuits using feed forward.
+\newblock \emph{Quantum}, 8:1552, 2024.
+
+\bibitem{FvdG99}
+C.~A. Fuchs and J.~van~de Graaf.
+\newblock Cryptographic distinguishability measures for quantum-mechanical states.
+\newblock \emph{IEEE Transactions on Information Theory}, 45(4):1216--1227, 1999.
+
+\bibitem{Got97}
+D.~Gottesman.
+\newblock \emph{Stabilizer Codes and Quantum Error Correction}.
+\newblock PhD thesis, California Institute of Technology, 1997.
+
+\bibitem{GHZ89}
+D.~M. Greenberger, M.~A. Horne, and A.~Zeilinger.
+\newblock Going beyond Bell's theorem.
+\newblock In M.~Kafatos, editor, \emph{Bell's Theorem, Quantum Theory and Conceptions of the Universe}, pages 69--72. Kluwer, 1989.
+
+\bibitem{Kit97}
+A.~Yu. Kitaev.
+\newblock Quantum computations: algorithms and error correction.
+\newblock \emph{Russian Mathematical Surveys}, 52(6):1191--1249, 1997.
+
+\bibitem{Kni05}
+E.~Knill.
+\newblock Quantum computing with realistically noisy devices.
+\newblock \emph{Nature}, 434:39--44, 2005.
+
+\bibitem{NC10}
+M.~A. Nielsen and I.~L. Chuang.
+\newblock \emph{Quantum Computation and Quantum Information}.
+\newblock Cambridge University Press, 10th anniversary edition, 2010.
+
+\bibitem{RB01}
+R.~Raussendorf and H.~J. Briegel.
+\newblock A one-way quantum computer.
+\newblock \emph{Physical Review Letters}, 86:5188--5191, 2001.
+
+\bibitem{Wat18}
+J.~Watrous.
+\newblock \emph{The Theory of Quantum Information}.
+\newblock Cambridge University Press, 2018.
+
+\bibitem{WKST19}
+A.~Bene Watts, R.~Kothari, L.~Schaeffer, and A.~Tal.
+\newblock Exponential separation between shallow quantum circuits and unbounded fan-in shallow classical circuits.
+\newblock In \emph{Proceedings of the 51st ACM Symposium on Theory of Computing (STOC)}, pages 515--526, 2019.
+
+\end{thebibliography}
+
+\end{document}

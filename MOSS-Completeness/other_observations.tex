@@ -1,0 +1,497 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{xcolor}
+
+%%%% macros, matching the arXiv version (arXiv:2505.23609)
+\newcommand{\ale}[1]{\textcolor{red}{#1}}
+\newcommand{\skewsp}{\mathcal{S}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Sn}{\mathbb{S}_n}
+\newcommand{\inj}{\operatorname{inj}}
+\newcommand{\suB}{\operatorname{sub}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\tw}{\operatorname{tw}}
+\newcommand{\Irr}{\mathrm{Irr}}
+\newcommand{\bsep}{\beta_{\mathrm{sep}}}
+\newcommand{\pairs}{[n]^{\underline{2}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{openproblem}{Open problem}
+\newtheorem{example}{Example}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+
+\title{Other observations on $k$-correlations:\\ weighted data, lower bounds, and the
+  doubly-reduced spectrum}
+\author{Alessandro Luongo}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  This is a companion to the note \emph{Completeness of $k$-correlations: a proof of the
+    conjecture for graph-valued data}, which proves the completeness conjecture of
+  \cite{mosksp} for graph-valued and finite-alphabet data and shows that in general
+  $k_{\max}(n)=\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)+1$ exactly. Collected here is
+  what that argument does \emph{not} settle.
+  (i) For arbitrary $\C$-valued $f$ the conjecture is a statement about the separating degree of
+  $\Sn$ acting on edge variables, for which we prove the bound $O(n^2r)$ in terms of the number
+  $r$ of distinct values, hence $O(n^4)$ unconditionally; the $O(n^2)$ form remains open.
+  (ii) No bound better than $(\tfrac12-o(1))n$ is possible, and exhaustive computation for
+  $n\le8$ puts the truth near $\tfrac34n$, so we sharpen the conjecture to $k_{\max}=\Theta(n)$.
+  (iii) The \emph{doubly-reduced} $k$-spectrum sees only a bounded, $n$-independent family of
+  motifs on at most six vertices, and is therefore \emph{provably incomplete} --- with explicit
+  colliding pairs already at $n=8$.
+  (iv) The relationship to the Weisfeiler--Leman hierarchy becomes exact.
+  All combinatorial claims are verified by brute force in \texttt{verification/}
+  (Section~\ref{sec:numerics}).
+\end{abstract}
+
+\section{Setting and prerequisites}
+
+We keep the notation of the companion note. For $\sigma\in\Sn$, $\sigma(i)$ is the image of $i$;
+a graph with adjacency matrix $A$ (zero diagonal) is encoded by $f(\sigma)=A_{\sigma(n),\sigma(n-1)}$,
+which is right $\mathbb{S}_{n-2}$-invariant and so lives on the $n(n-1)$ points of
+$\Sn/\mathbb{S}_{n-2}$; equivalently on
+$\pairs=\{(i,j)\in[n]\times[n]:i\neq j\}$, via $\varphi(i,j)=A_{i,j}$, with left translation of
+$f$ corresponding to the $\Sn$-action on $\pairs$ that relabels nodes. The $k$-correlation is
+\begin{equation}\label{eq:kcorr}
+  \skewsp^{(k)}_f(G_{k-1}) \;=\; \frac{1}{|\Sn|}\sum_{\tilde g\in\Sn}
+  f(\tilde g)\bigotimes_{l=1}^{k-1} f(\tilde g g_l),
+  \qquad G_{k-1}=(g_1,\dots,g_{k-1})\in\Sn^{\,k-1},
+\end{equation}
+and $\inj(H,A)$, $\suB(H,G)$ denote respectively the number of injective homomorphisms of a
+motif $H$ into $A$ and the number of \emph{copies} of $H$ in $G$ --- pairs $(W,F)$ with
+$W\subseteq V(G)$, $F\subseteq E(G)$ and $(W,F)\cong H$, not required to be induced, as in the
+companion note's Definition \emph{Subgraph copies}. Throughout, a
+\emph{motif} is a directed multigraph with no isolated vertices, and $k_{\max}(n)$ is the least
+$k$ such that $\{\skewsp^{(k')}_f\}_{k'<k}$ is a complete invariant.
+
+We use the following facts from the companion note, without reproving them. Its Appendices A
+and B carry the formal definitions --- cosets and double cosets, adapted representations,
+$\tau_{\mathbb{S}_{n-2}}$ and $\Lambda_n$ --- which we do not repeat here.
+
+\begin{lemma}[Motif dictionary; companion note, Lemma \emph{Motif dictionary}]\label{lem:dict}
+  Let $(a_0,b_0)=(n,n-1)$ and $(a_l,b_l)=\bigl(g_l(n),g_l(n-1)\bigr)$, and let $H$ be the
+  multigraph on $W=\{a_l,b_l\}$ with edge multiset $\{(a_l,b_l)\}_{l=0}^{k-1}$ and $m=|W|$.
+  Then $\skewsp^{(k)}_f(G_{k-1})=\frac{(n-m)!}{n!}\inj(H,A)$: a $k$-correlation is the density
+  of a $k$-edge motif.
+\end{lemma}
+
+\begin{corollary}[Which motifs occur; companion note, Corollary \emph{Which motifs occur}]\label{cor:which}
+  As $G_{k-1}$ ranges over $\Sn^{\,k-1}$, $H$ ranges up to isomorphism over all multigraphs with
+  exactly $k$ edges, no isolated vertices and at most $n$ vertices. Hence
+  $\{\skewsp^{(k)}_f\}_{k\le K}$ carries exactly the information
+  $\{\inj(H,A):|E(H)|\le K,\ |V(H)|\le n\}$.
+\end{corollary}
+
+\begin{definition}[Separating degree; companion note, Definition \emph{Separating invariants}]\label{def:bsep}
+  For a finite group $G$ acting linearly on $V=\C^N$, a set of invariants separates orbits if
+  its values determine the orbit, and
+  $\bsep(G\curvearrowright V):=\min\{D:\C[V]^G_{\le D}\text{ separates orbits}\}$ is the least
+  degree at which invariants do so \cite{kohlskraft,derksenkemper}.
+\end{definition}
+
+\begin{corollary}[Algebraic form; companion note, Corollary \emph{Algebraic form}]\label{cor:algebra}
+  The functions $A\mapsto\skewsp^{(k)}_f(G_{k-1})$ with $k\le K$ span exactly
+  $\C\bigl[x_{ij}:(i,j)\in\pairs\bigr]^{\Sn}_{\le K}$, the $\Sn$-invariant polynomials of degree
+  at most $K$ in the entries of $A$. Consequently
+  $k_{\max}(n)=\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)+1$, so the conjecture of
+  \cite{mosksp} is exactly the assertion $\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)\in O(n^2)$.
+\end{corollary}
+
+\begin{theorem}[Completeness for graphs; companion note, Theorem \emph{Completeness of $k$-correlations}]\label{thm:main}
+  For simple graphs the motif counts $\inj(H,A)$ over all $H$ with at most $\binom n2$ edges
+  determine $G$ up to isomorphism; hence $k_{\max}(n)\le\binom n2+1$. The certificate is a
+  single motif: $H=G_1$ itself satisfies $\inj(H,G_1)>0=\inj(H,G_2)$ whenever
+  $G_1\not\cong G_2$ have the same number of edges.
+\end{theorem}
+
+\begin{proposition}[Complementation halves the bound; companion note, Proposition \emph{Complementation halves the bound}]\label{prop:complement}
+  $\inj(H,\bar G)=\sum_{S\subseteq E(H)}(-1)^{|S|}\inj(H_S,G)$, so
+  $k_{\max}\le\min\bigl\{e,\binom n2-e\bigr\}+1\le\tfrac12\binom n2+1$, with $e=|E(G)|$.
+\end{proposition}
+
+\section{Arbitrary complex-valued $f$: what we can and cannot prove}
+
+The conjecture as literally stated concerns \emph{all} functions on $\Sn/\mathbb{S}_{n-2}$, not
+only $\{0,1\}$-valued ones. By Corollary~\ref{cor:algebra} this is the separating-degree
+question for $\Sn$ acting on $\C^{\pairs}$.
+
+\begin{theorem}[Bound in terms of the number of values]\label{thm:weighted}
+  Let $f_1,f_2:\Sn/\mathbb{S}_{n-2}\to\C$ take at most $r$ distinct values. If all
+  $k$-correlations agree for $k\le n(n-1)(r-1)$, then $f_1,f_2$ differ by a left translation.
+  Hence $k_{\max}\le n(n-1)(r-1)+1$, and since always $r\le n(n-1)$,
+  \[
+    k_{\max}\in O(n^4)\qquad\text{unconditionally.}
+  \]
+\end{theorem}
+
+\begin{proof}
+  Motifs consisting of a single edge with multiplicity $m$ give the power sums
+  $p_m(\varphi)=\sum_{i\ne j}\varphi(i,j)^m$ for $m\le n(n-1)$, which determine the multiset of
+  values; so $\varphi_1,\varphi_2$ have the same value set $C$, $|C|=r$. Let $L_c$ be the Lagrange
+  polynomial on $C$ with $L_c(c')=\delta_{cc'}$, of degree $r-1$, and set
+  \[
+    \Theta(x)\;=\;\sum_{\pi\in\Sn}\ \prod_{i\ne j} L_{\varphi_1(i,j)}\bigl(x_{\pi(i)\pi(j)}\bigr).
+  \]
+  Substituting $x\mapsto\sigma\cdot x$ and reindexing $\pi'=\sigma^{-1}\pi$ shows $\Theta$ is
+  $\Sn$-invariant; it is a polynomial of degree $n(n-1)(r-1)$, hence a linear combination of
+  $k$-correlations with $k\le n(n-1)(r-1)$ by Corollary~\ref{cor:algebra}. Since all values of
+  $\varphi_2$ lie in $C$, each factor evaluates to the indicator
+  $[\varphi_2(\pi(i),\pi(j))=\varphi_1(i,j)]$, so $\Theta(\varphi_2)$ counts the isomorphisms
+  $\varphi_2\to\varphi_1$ and $\Theta(\varphi_1)=|\Aut(\varphi_1)|\ge1$. If the two are not
+  related by a left translation then $\Theta(\varphi_2)=0\ne\Theta(\varphi_1)$.
+\end{proof}
+
+Two endpoints of the range of $r$ do achieve $O(n^2)$, which is why we expect the conjecture to
+hold in general.
+
+\begin{proposition}[Endpoints]\label{prop:endpoints}
+  $(i)$ For $r=2$, Theorem~\ref{thm:weighted} gives $k_{\max}\le n(n-1)+1$, recovering
+  Theorem~\ref{thm:main} up to the constant.
+  $(ii)$ If all $n(n-1)$ values of $\varphi$ are distinct, then $O(n^2)$ suffices: the multiset of
+  values is known from power sums of degree $\le n(n-1)$; for each ordered pair of values
+  $(c,c')$ and each of the finitely many relative positions of two edges, an invariant of the form
+  $\sum_{\pi}\varphi(\pi e)^{s}\varphi(\pi e')^{t}$ with $s,t\le r-1$ --- degree $O(n^2)$ ---
+  reveals whether the positions carrying $c$ and $c'$ meet, and how. These pairwise incidences
+  determine $\varphi$ up to relabelling because the values are distinct.
+\end{proposition}
+
+\begin{openproblem}\label{op:weighted}
+  Is $\bsep\bigl(\Sn\curvearrowright\C^{\pairs}\bigr)\in O(n^2)$? Equivalently, does the
+  conjecture hold at $O(n^2)$ for arbitrary complex-valued $f$, rather than at the $O(n^4)$ of
+  Theorem~\ref{thm:weighted}?
+\end{openproblem}
+
+Proposition~\ref{prop:weightedlower} gives the matching lower bound $\bsep\ge n/2$, and
+Section~\ref{sec:numerics} reports numerical evidence that the truth is much smaller than
+$\binom n2$: for undirected weighted graphs we measure $\bsep=3,4,4$ at $n=3,4,5$.
+
+\section{A lower bound: $k_{\max}\ge(\tfrac12-o(1))\,n$}
+
+\begin{theorem}\label{thm:lower}
+  For every $\alpha<1$ and every $n_0$ there is an $n>n_0$ and a pair of non-isomorphic
+  $n$-vertex graphs whose $k$-correlations agree for all $k\le\alpha n/2$. Hence
+  \[
+    k_{\max}(n)\;\ge\;\bigl(\tfrac12-o(1)\bigr)\,n
+    \qquad\text{for infinitely many }n,
+  \]
+  and in particular no sublinear bound is available.
+\end{theorem}
+
+\begin{proof}
+  Ny\'dl \cite{nydl} showed that for every $n_0$ and every $\alpha\in(0,1)$ there is an $n>n_0$
+  carrying two non-isomorphic $n$-vertex graphs with the same multiset of \emph{induced}
+  subgraphs of order at most $\alpha n$. The multiset of induced subgraphs on $m$ vertices
+  determines, for every pattern $H$ on $m$ vertices, how many copies of $H$ each of them
+  contains --- one sums over the induced types the number of copies of $H$ inside each --- so the
+  two graphs also have equal counts $\suB(H,\cdot)$ for every $H$ on at most $\alpha n$
+  vertices; see \cite{kostochkawest} for the surrounding literature on
+  reconstruction from large subgraphs. A motif with $m$ edges and no isolated vertices has at
+  most $2m$ vertices,
+  so every motif with $m\le\alpha n/2$ edges is among these. By Corollary~\ref{cor:which} the two
+  graphs therefore have identical $k$-correlations for all $k\le\alpha n/2$. Letting
+  $\alpha\to1$ gives the claim.
+\end{proof}
+
+\begin{remark}[A second route, with a worse constant]
+  Agreeing on all $\inj(H,\cdot)$ with $|E(H)|\le m$ is equivalent, by Möbius inversion over
+  vertex identifications --- which never increases the edge count --- to agreeing on all
+  $\hom(F,\cdot)$ with $|E(F)|\le m$ \cite[\S5.2]{lovaszbook}; without the degree restriction
+  this is Lov\'asz's theorem that homomorphism counts determine a graph up to isomorphism
+  \cite{lovasz1967}. A graph with $m$ edges has treewidth $O(m)$ (indeed
+  $\tw\le m/5.769+O(\log n)$ \cite{kneis}), and hom counts from bounded-treewidth patterns are
+  exactly Weisfeiler--Leman information \cite{dvorak,dgr}; the Cai--F\"urer--Immerman
+  construction \cite{cfi} then yields $n$-vertex pairs agreeing on all $k$-correlations with
+  $k=\Omega(n)$. The implied constant is far smaller than the $1/2$ of
+  Theorem~\ref{thm:lower}, which is why the deck route is preferable.
+\end{remark}
+
+\begin{proposition}[Weighted lower bound, $n/2$]\label{prop:weightedlower}
+  For even $n$ there are non-isomorphic real-weighted graphs on $n$ vertices whose
+  $k$-correlations agree for all $k<n/2$. Hence $\bsep\bigl(\Sn\curvearrowright\R^{\binom
+      n2}\bigr)\ge n/2$.
+\end{proposition}
+
+\begin{proof}
+  Fix a perfect matching $M$ and let $V_M$ be the space of weightings supported on $M$; write
+  $x_e$, $e\in M$, for the $n/2$ coordinates. Two points of $V_M$ lie in the same $\Sn$-orbit iff
+  their value multisets coincide, because any $\pi$ carrying one to the other must carry $M$ to
+  $M$. The stabiliser of $M$ induces the full symmetric group on the $n/2$ matching edges, so the
+  restriction to $V_M$ of any $\Sn$-invariant of degree $\le D$ is a symmetric polynomial of
+  degree $\le D$ in $x$, hence a polynomial in the power sums $p_1,\dots,p_D$. Choose two
+  distinct multisets of $n/2$ reals with equal power sums up to order $n/2-1$ (take the roots of
+  two monic polynomials of degree $n/2$ differing only in the constant term). The corresponding
+  weightings are non-isomorphic yet agree on every invariant of degree $<n/2$, i.e.\ on every
+  $k$-correlation with $k<n/2$.
+\end{proof}
+
+Combining Theorem~\ref{thm:main}, Proposition~\ref{prop:complement} and
+Theorem~\ref{thm:lower},
+\[
+  \bigl(\tfrac12-o(1)\bigr)n\;\le\;k_{\max}(n)\;\le\;\tfrac12\tbinom n2+1 ,
+\]
+a gap of a factor $\Theta(n)$. Section~\ref{sec:numerics} measures $k_{\max}(n)$ exhaustively
+for $n\le8$ and finds it hugging the \emph{lower} end, at roughly $\tfrac34 n$. On that basis we
+sharpen the conjecture of \cite{mosksp}.
+
+\begin{openproblem}\label{op:order}
+  Is $k_{\max}(n)=\Theta(n)$? The measurements of Section~\ref{sec:numerics} suggest so, and
+  Theorem~\ref{thm:lower} shows this would be optimal up to the constant. Equivalently: for which
+  $m=m(n)$ does homomorphism indistinguishability over $\mathcal E_m=\{F:|E(F)|\le m\}$ still
+  differ from isomorphism on $n$-vertex graphs?
+
+  This sits just outside the existing homomorphism-indistinguishability programme. The class
+  $\mathcal E_m$ is minor-closed, but it is \emph{not} closed under disjoint unions --- the
+  disjoint union of two graphs with $m$ edges has $2m$ --- so Roberson's conjecture
+  \cite{roberson2022}, which concerns classes closed under both minors and disjoint unions, does
+  not apply to it. Nor is the question one of a fixed class: here $m$ must grow with the size of
+  the graphs being compared, whereas that literature fixes the pattern class and lets the host
+  graphs range freely. We are not aware of a treatment of this quantitative regime.
+\end{openproblem}
+
+\section{The doubly-reduced $k$-spectrum is provably incomplete}
+\label{sec:doublyreduced}
+
+
+The practical object of \cite{mosksp} restricts $G_{k-2}$ to the seven double-coset
+representatives of
+$\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$ and applies the projection
+$\tau_{\mathbb{S}_{n-2}}$. It is important to state clearly that the conjecture is \emph{not}
+about this object, because this object cannot be complete.
+
+\begin{proposition}[The paw]\label{prop:paw}
+  Under Lemma~\ref{lem:dict} the seven double-coset representatives contribute exactly four
+  distinct undirected edges, $\{n,n{-}1\}$, $\{n,n{-}2\}$, $\{n{-}1,n{-}2\}$ and
+  $\{n{-}2,n{-}3\}$, spanning the \emph{paw} graph: the triangle on $\{n,n{-}1,n{-}2\}$ with a
+  pendant edge to $n{-}3$. Consequently, for $d=1$ and simple undirected graphs, the
+  doubly-reduced $k$-\emph{correlations} are precisely the counts of those subgraphs of the paw
+  that contain the base edge $\{n,n{-}1\}$, namely the six motifs
+  \[
+    K_2,\quad P_3,\quad 2K_2,\quad K_3,\quad P_4,\quad \text{paw}.
+  \]
+  Both claims --- that the seven representatives span the paw, and that exactly these six
+  motifs are visible --- are verified by brute force in \texttt{double\_coset\_motifs.py}
+  (Section~\ref{sec:numerics}).
+\end{proposition}
+
+\begin{proposition}[Bounded family, hence incomplete]\label{prop:incomplete}
+  Since $\hat s^{(k)}=\hat r^{(k)}\tau$, the reduced spectrum equals
+  $\tau^\dagger$ applied to the unreduced one, so it is a linear --- and lossy --- image of it.
+  The doubly-reduced $k$-spectrum is therefore no more expressive than the unreduced spectrum
+  evaluated at double-coset arguments, which by Proposition~\ref{prop:paw} and the freedom of the
+  last argument $g_{k-1}$ is the family
+  \[
+    \mathcal M \;=\; \bigl\{\,(\text{subgraph of the paw containing the base edge})\ \cup\
+    (\text{one further edge})\,\bigr\},
+  \]
+  consisting of $19$ isomorphism types, on at most six vertices and with at most five edges.
+  $\mathcal M$ does not depend on $n$. Since $\mathcal M$ yields at most $19$ integers each
+  bounded by $n^6$, the doubly-reduced spectrum takes at most $(n^6+1)^{19}$ values, whereas
+  there are $2^{\binom n2}/n!$ graphs; collisions are forced for all large $n$.
+\end{proposition}
+
+This is not merely asymptotic. Exhaustive computation (Section~\ref{sec:numerics}) shows that
+$\mathcal M$ --- an \emph{over-}approximation of the doubly-reduced spectrum --- already fails
+to separate $20$ pairs of non-isomorphic graphs on $8$ nodes; the true doubly-reduced spectrum
+therefore fails on at least those. It separates all $1044$ graphs on $7$ nodes, which explains
+the observation of \cite{mosksp} that the concatenated doubly-reduced $k$-spectra are
+collision-free on
+the $n=7$ atlas: that is a small-$n$ coincidence, not evidence for the conjecture. By contrast
+the six-motif correlation family of Proposition~\ref{prop:paw} already collides $65$ times at
+$n=7$ and $3218$ times at $n=8$.
+
+\begin{openproblem}
+  The double reduction is not a complete truncation. What is the cheapest truncation of the
+  $k$-spectrum that \emph{is} complete? Theorem~\ref{thm:main} shows $\binom n2$ correlations
+  suffice but says nothing about the number of arguments that must be evaluated.
+\end{openproblem}
+
+
+\section{Exact relationship to the Weisfeiler--Leman hierarchy}
+
+It is argued informally in \cite{mosksp} that $k$-spectra and WL tests are incomparable.
+The dictionary makes this exact.
+
+\begin{proposition}\label{prop:wl}
+  $(i)$ The $k$-correlations are determined by $O(k)$-WL: they are hom counts from motifs with at
+  most $k$ edges, all of which have treewidth $O(k)$, and hom counts from bounded-treewidth
+  patterns are exactly WL information \cite{dvorak,dgr}.
+  $(ii)$ For every fixed $k\ge3$ the $k$-correlations and $1$-WL are incomparable: $1$-WL
+  determines all \emph{tree} homomorphism counts, including trees with more than $k$ edges, which
+  bounded-$k$ correlations miss; conversely $k$-correlations count triangles, which $1$-WL cannot.
+\end{proposition}
+
+This is precisely the experimental picture reported in \cite{mosksp} --- $k$-spectra
+beating $1$-WL
+on the $7$-node atlas while losing to it on chordal $8$-node graphs --- now with a reason.
+
+\section{Numerical verification}
+\label{sec:numerics}
+
+All scripts live in \texttt{verification/} and use only \texttt{numpy}, \texttt{scipy} and
+\texttt{networkx}. They re-derive every combinatorial claim by brute force rather than reusing
+the theory. The three scripts below bear on this note; \texttt{motif\_identity.py} and
+\texttt{kmax\_empirical.py} back the companion note and are described there.
+
+\paragraph{\texttt{double\_coset\_motifs.py}.} Verifies by brute force that the seven elements of
+\cite{mosksp} are a transversal of $\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$
+for $n=5,6$ (there are exactly seven double cosets), computes the edge each contributes, and confirms
+Proposition~\ref{prop:paw}: they span the paw, giving $6$ correlation motifs and $19$ spectrum
+motifs on at most $6$ vertices.
+
+\paragraph{\texttt{collisions.py}.} Exhaustive over all graphs on $6$, $7$ and $8$ nodes (the
+$12346$ graphs on $8$ nodes are generated by vertex augmentation of the $7$-node atlas and
+de-duplicated up to isomorphism).
+
+\begin{center}
+  \begin{tabular}{lrrr}
+    \toprule
+                            & \#graphs & collisions, $6$ motifs      & collisions, $19$ motifs             \\
+                            &          & (doubly-red.\ correlations) & (doubly-red.\ spectrum, over-appr.) \\
+    \midrule
+    atlas $n=6$             & $156$    & $0$                         & $0$                                 \\
+    atlas $n=7$             & $1044$   & $65$                        & $0$                                 \\
+    all $n=8$               & $12346$  & $3218$                      & $20$                                \\
+    connected chordal $n=8$ & $1614$   & $159$                       & $0$                                 \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\noindent
+The $n=7$ column reproduces the collision-free result of \cite{mosksp} for the
+concatenated
+doubly-reduced spectra. Because $\mathcal M$ over-approximates the doubly-reduced spectrum, a
+zero in the last column is not a claim of completeness --- the true object sees less --- but the
+$20$ collisions at $n=8$ are genuine collisions of the doubly-reduced spectrum. The script also
+exhibits explicit pairs, e.g.\ the graph6 strings \texttt{GGOgl\_} and \texttt{GhEGDC} (nine
+edges each), and confirms that the $3$-cube $Q_3$ and the Wagner graph $V_8$ --- both
+$3$-regular, triangle-free, on $8$ nodes --- collide for the doubly-reduced correlations.
+On every one of the $5108$ colliding pairs it also checks the certificate of
+Theorem~\ref{thm:main}, as reported in the companion note.
+
+\paragraph{\texttt{weighted\_separating\_degree.py}.} Probes Open
+Problem~\ref{op:weighted} for undirected real-weighted graphs in two ways: the generic rank of
+the Jacobian of the degree-$\le D$ invariant map --- rank below $\binom n2$ is a \emph{proof}
+that degree $D$ cannot separate --- and a gradient search for an off-orbit point with matching
+invariants.
+
+\begin{center}
+  \begin{tabular}{lccc}
+    \toprule
+                                                                & $n=3$ & $n=4$ & $n=5$ \\
+    \midrule
+    largest $D$ with rank-deficient Jacobian (proof of failure) & $2$   & $2$   & $3$   \\
+    largest $D$ with a counterexample found                     & $2$   & $3$   & $3$   \\
+    measured $\bsep$                                            & $3$   & $4$   & $4$   \\
+    conjectured threshold $\binom n2$                           & $3$   & $6$   & $10$  \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\noindent
+At $n=4$ the degree-$3$ collisions are genuine: the script exhibits non-isomorphic weighted
+pairs on which all degree-$\le3$ invariants agree to $10^{-12}$ relative error while degree-$4$
+invariants differ by $O(1)$. No counterexample to the $O(n^2)$ form was found at any $n$.
+The measured values sit far below $\binom n2$ and are consistent with the lower bound
+$\bsep\ge n/2$ of Proposition~\ref{prop:weightedlower}; note that a search failing to find an
+off-orbit point is evidence, not proof, whereas the rank deficiency is proof.
+
+\paragraph{Measurements of $k_{\max}$.} The companion note's \texttt{kmax\_empirical.py} gives
+$k_{\max}=4,4,4,6,6$ for $n=4,\dots,8$, against the asymptotic lower bound $\approx n/2$ of
+Theorem~\ref{thm:lower} ($2$, $2.5$, $3$, $3.5$, $4$) and the upper bound
+$\tfrac12\binom n2+1$ of Proposition~\ref{prop:complement} ($4$, $6$, $8$, $11$, $15$). The
+measured values track $n$, not $n^2$, sitting at roughly $\tfrac34n$ --- between the asymptotic
+lower bound and an upper bound already twice as large at $n=8$. (There is no tension with
+Theorem~\ref{thm:lower}: the Ny\'dl construction is asymptotic and its guarantee is vacuous at
+these sizes.) This is the evidence behind Open Problem~\ref{op:order}.
+
+\section{Conclusions}
+
+\begin{itemize}
+  \item For arbitrary complex-valued $f$ the conjecture holds with
+        $k_{\max}\in O(n^2r)\subseteq O(n^4)$ (Theorem~\ref{thm:weighted}), where $r$ is the
+        number of distinct values; the $O(n^2)$ form is Open Problem~\ref{op:weighted}.
+  \item No bound below $(\tfrac12-o(1))n$ is possible (Theorem~\ref{thm:lower}), while
+        exhaustive measurement gives $k_{\max}=4,4,4,6,6$ for $n=4,\dots,8$ --- about
+        $\tfrac34n$, nowhere near the $O(n^2)$ upper bound. We therefore conjecture
+        $k_{\max}(n)=\Theta(n)$ (Open Problem~\ref{op:order}).
+  \item In the weighted setting $\bsep\ge n/2$ as well
+        (Proposition~\ref{prop:weightedlower}).
+  \item The \textbf{doubly-reduced} $k$-spectrum is \textbf{not} complete and cannot be: it reads
+        off a bounded, $n$-independent family of $19$ motifs on at most six vertices
+        (Propositions~\ref{prop:paw}, \ref{prop:incomplete}), with explicit failures at $n=8$.
+  \item $k$-correlations and $1$-WL are incomparable, and $k$-correlations are determined by
+        $O(k)$-WL (Proposition~\ref{prop:wl}) --- which is exactly the experimental picture
+        reported in \cite{mosksp}.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+  \bibitem{mosksp} A. Bellante, M. Pl\'avala and A. Luongo.
+  The Generalized Skew Spectrum of Graphs.
+  arXiv:2505.23609, 2025.
+
+  \bibitem{cfi} J.-Y. Cai, M. F\"urer and N. Immerman.
+  An optimal lower bound on the number of variables for graph identification.
+  \emph{Combinatorica} 12(4):389--410, 1992.
+
+  \bibitem{dgr} H. Dell, M. Grohe and G. Rattan.
+  Lov\'asz meets Weisfeiler and Leman.
+  \emph{ICALP}, 2018.
+
+  \bibitem{derksenkemper} H. Derksen and G. Kemper.
+  \emph{Computational Invariant Theory}. Springer, 2nd ed., 2015.
+
+  \bibitem{dvorak} Z. Dvo\v{r}\'ak.
+  On recognizing graphs by numbers of homomorphisms.
+  \emph{Journal of Graph Theory} 64(4):330--342, 2010.
+
+  \bibitem{kneis} J. Kneis, D. M\"olle, S. Richter and P. Rossmanith.
+  A bound on the pathwidth of sparse graphs with applications to exact algorithms.
+  \emph{SIAM Journal on Discrete Mathematics} 23(1):407--427, 2009.
+
+  \bibitem{kohlskraft} M. Kohls and H. Kraft.
+  Degree bounds for separating invariants.
+  \emph{Mathematical Research Letters} 17(6):1171--1182, 2010.
+
+  \bibitem{kostochkawest} A. V. Kostochka and D. B. West.
+  On reconstruction of graphs from the multiset of subgraphs obtained by deleting $\ell$
+  vertices. \emph{IEEE Transactions on Information Theory} 67(6):3278--3286, 2021.
+
+  \bibitem{lovasz1967} L. Lov\'asz.
+  Operations with structures. \emph{Acta Mathematica Academiae Scientiarum Hungaricae}
+  18:321--328, 1967.
+
+  \bibitem{lovaszbook} L. Lov\'asz.
+  \emph{Large Networks and Graph Limits}. AMS Colloquium Publications 60, 2012.
+
+  \bibitem{nydl} V. N\'ydl.
+  Finite undirected graphs which are not reconstructible from their large cardinality
+  subgraphs. \emph{Discrete Mathematics} 108(1--3):373--377, 1992.
+  (The form used here: for every $n_0$ and every $\alpha\in(0,1)$ there is an $n>n_0$ and a
+  pair of non-isomorphic $n$-vertex graphs with the same multiset of subgraphs of order at
+  most $\alpha n$.)
+
+  \bibitem{roberson2022} D. E. Roberson.
+  Oddomorphisms and homomorphism indistinguishability over graphs of bounded degree.
+  arXiv:2206.10321, 2022.
+
+\end{thebibliography}
+
+\end{document}

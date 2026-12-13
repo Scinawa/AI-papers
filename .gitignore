@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# LaTeX build output
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+build/
+
+# Python
+__pycache__/
+*.pyc

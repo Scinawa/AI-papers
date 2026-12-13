@@ -1,0 +1,400 @@
+\documentclass[11pt]{article}
+
+\usepackage[left=0.9in,right=0.9in,top=0.9in,bottom=0.9in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{xcolor}
+
+%%%% macros, matching the arXiv version (arXiv:2505.23609)
+\newcommand{\ale}[1]{\textcolor{red}{#1}}
+\newcommand{\skewsp}{\mathcal{S}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Sn}{\mathbb{S}_n}
+\newcommand{\inj}{\operatorname{inj}}
+\newcommand{\suB}{\operatorname{sub}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\tw}{\operatorname{tw}}
+\newcommand{\Irr}{\mathrm{Irr}}
+\newcommand{\pairs}{[n]^{\underline{2}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{openproblem}{Open problem}
+\newtheorem{example}{Example}
+\newtheorem{remark}{Remark}
+
+
+\title{Completeness and cost of the reduced $k$-spectrum}
+\author{Alessandro Luongo}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  The Generalized Skew Spectrum~\cite{mosksp} carries three objects, not two. Besides the
+  $k$-spectrum itself there is the \emph{reduced} $k$-spectrum, obtained by projecting each
+  irreducible representation onto the trivial representation of $\mathbb{S}_{n-2}$, and the
+  \emph{doubly-reduced} one, which additionally restricts the arguments to double-coset
+  representatives. The reduction is what makes the object cheap to compute; the question is what
+  it costs in expressive power.
+
+  This note answers that for simple undirected graphs, and prices the result.
+  (i) \textbf{The reduction is free}: the reduced $k$-spectrum contains every motif count with at
+  most $k-1$ edges --- exactly, not approximately --- and is therefore a complete invariant at the
+  same order as the unreduced spectrum, with the least sufficient $k$ differing by at most one.
+  All the expressivity is spent by the \emph{double} reduction alone, which the companion note
+  \emph{Other observations on $k$-correlations} shows is incomplete at every $k$.
+  (ii) \textbf{What the reduction buys is cost}: the Fourier transform drops from $\Sn$ to
+  $\Sn/\mathbb{S}_{n-2}$, and each argument reports at most seven scalars instead of $n(n-1)$,
+  while the number of arguments --- which is what the double reduction attacks --- is untouched.
+  All claims are verified by brute force in \texttt{verification/reduced\_spectrum.py}.
+\end{abstract}
+
+\section{Introduction}
+
+Throughout, $d=1$ and $A\in\{0,1\}^{n\times n}$ is symmetric with zero diagonal, so that $A$ is
+the adjacency matrix of a simple undirected graph $G$. As in \cite{mosksp} the graph is encoded
+by the function
+\begin{equation}\label{eq:graphfun}
+  f(\sigma)=A_{\sigma(n),\sigma(n-1)},\qquad
+  (u,v):=\bigl(\sigma(n),\sigma(n-1)\bigr),
+\end{equation}
+which is right $\mathbb{S}_{n-2}$-invariant and therefore a function on the coset transversal
+$\Sn/\mathbb{S}_{n-2}$.
+
+\begin{definition}[The three objects~\cite{mosksp}]\label{def:three}
+  Write $r^{(k)}(G_{k-2},\sigma)=f(\sigma)\prod_{l=1}^{k-2}f(\sigma g_l)$ and
+  $\hat s^{(k)}=\hat r^{(k)}\tau_{\mathbb{S}_{n-2}}(\rho)$, equivalently
+  \begin{equation}\label{eq:s}
+    s^{(k)}(G_{k-2},\sigma)\;=\;\frac{f(\sigma)}{|\mathbb{S}_{n-2}|}
+    \sum_{h\in\mathbb{S}_{n-2}}\ \prod_{l=1}^{k-2}f(\sigma hg_l).
+  \end{equation}
+  The \emph{$k$-spectrum} has entries $\hat r^\dagger\hat f$; the \emph{reduced $k$-spectrum} has
+  entries $\hat s^\dagger\hat f$; and the \emph{doubly-reduced $k$-spectrum} is the reduced one
+  with $G_{k-2}$ restricted to
+  $(\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2})^{k-2}$.
+\end{definition}
+
+The structural difference is already visible in \eqref{eq:s}: $r^{(k)}(G_{k-2},\cdot)$ is a
+function on all of $\Sn$, whereas $s^{(k)}(G_{k-2},\cdot)$ is right $\mathbb{S}_{n-2}$-invariant,
+hence a function on $\Sn/\mathbb{S}_{n-2}$. Section~\ref{sec:complete} shows this costs nothing in
+expressive power, and Section~\ref{sec:cost} prices what it saves.
+
+\section{Preliminaries and notation}\label{sec:prelim}
+
+\paragraph{Notation.}
+We write $[n]=\{1,\dots,n\}$ and $\pairs$ for the ordered pairs of distinct indices, so
+$|\pairs|=n(n-1)$. $\Sn$ is the symmetric group on $[n]$ and $\mathbb{S}_{n-2}\le\Sn$ the
+subgroup fixing $n-1$ and $n$; $\Sn/\mathbb{S}_{n-2}$ and
+$\mathbb{S}_{n-2}\backslash\Sn/\mathbb{S}_{n-2}$ denote the coset and double-coset transversals,
+of sizes $n(n-1)$ and $7$ respectively. Irreducible representations of $\Sn$ are written $\rho$;
+$\tau_K(\rho)=\frac1{|K|}\sum_{h\in K}\rho(h)$ is the projection of $\rho$ onto the trivial
+representation of the subgroup $K$, and $\Lambda_n$ is the four-element set of irreducible
+representations surviving $\tau_{\mathbb{S}_{n-2}}$. These are all set up formally in the
+appendices of the companion note \emph{Completeness of $k$-correlations}, and we use them here
+without further comment. For motifs, $\inj(H,A)$ is the number of injective homomorphisms of $H$
+into $A$ and $\Aut(H)$ the automorphism group of $H$; $\tw(P)$ is the treewidth of $P$. We write
+$(s\star f)(x)=\frac1{n!}\sum_\sigma s(\sigma)f(\sigma x)$ for the cross-correlation, and
+$\preceq$ for ``is determined by''.
+
+\paragraph{Imported facts.}
+We use two results of the companion note \emph{Completeness of $k$-correlations} without
+reproving them, citing them by name so that the references survive renumbering.
+
+\begin{lemma}[Companion note, Lemma \emph{The correlation-motif identity}]\label{lem:dict}
+  With $(a_0,b_0)=(n,n-1)$ and $(a_l,b_l)=(g_l(n),g_l(n-1))$, let $H_{G}$ be the multigraph on
+  $W=\{a_l,b_l\}$ with edge multiset $\{(a_l,b_l)\}_{l=0}^{k-1}$ and $m=|W|$. Then
+  $\skewsp^{(k)}_f(G_{k-1})=\frac{(n-m)!}{n!}\inj(H_G,A)$. Consequently
+  $\{\skewsp^{(k)}_f\}_{k\le K}$ carries exactly the information
+  $\{\inj(H,A):|E(H)|\le K,\ |V(H)|\le n\}$.
+\end{lemma}
+
+\begin{theorem}[Companion note, Theorem \emph{Completeness of $k$-correlations}]\label{thm:companion}
+  For simple undirected graphs, the motif counts $\inj(H,A)$ over all $H$ with at most $\binom n2$
+  edges determine $G$ up to isomorphism. Writing $k_{\max}(n)$ for the least $k$ such that the
+  $k'$-correlations with $k'\le k$ separate all $n$-vertex graphs, $k_{\max}(n)\le\binom n2+1$,
+  and exhaustive computation gives $k_{\max}=4,4,4,6,6$ for $n=4,\dots,8$.
+\end{theorem}
+
+\section{What the reduced spectrum computes}\label{sec:structure}
+
+\begin{theorem}[Structure]\label{thm:structure}
+  Fix $G_{k-2}\in(\Sn/H)^{k-2}$ and let $P$ be the \emph{edge-rooted pattern} consisting of the
+  root $(n,n-1)$ together with the edges $(g_l(n),g_l(n-1))$, $l=1,\dots,k-2$. Then:
+  \begin{enumerate}
+    \item[(i)] $\hat s^{(k)}(G_{k-2},\rho)^\dagger\hat f(\rho)$ is the Fourier transform of the
+          cross-correlation $(s\star f)(x)=\frac1{n!}\sum_\sigma s(\sigma)f(\sigma x)$, and $s\star f$ is
+          \emph{bi}-$H$-invariant. Hence one argument contributes at most $|H\backslash\Sn/H|=7$
+          scalars, which is exactly the count $7=1\cdot3+4$ of \cite{mosksp} for non-zero entries
+          across
+          $\Lambda_n$ (and $49=7\times7$ at $k=3$).
+    \item[(ii)] $s^{(k)}(G_{k-2},\sigma)=A_{uv}\,S_P(u,v)$, where $S_P(u,v)$ is the density of
+          copies of $P$ in $G$ rooted at the ordered edge $(u,v)$: the average, over injective
+          placements of $V(P)\setminus\{n,n-1\}$ into $[n]\setminus\{u,v\}$, of the product of $A$ over
+          the non-root edges of $P$.
+    \item[(iii)] $s^{(k)}(G_{k-2},\cdot)$ depends on $G_{k-2}$ only through the isomorphism class of
+          $P$. Equivalently, the arguments are the orbits of the \emph{diagonal} $H$-action
+          (simultaneous left multiplication, individual right multiplication) on $(\Sn/H)^{k-2}$.
+    \item[(iv)] $(s\star f)(x_t)=\frac1{n(n-1)}\sum_{u\ne v}A_{uv}\,S_P(u,v)\,T_t(u,v)$, where
+          $T_t$ is obtained by averaging $f(\sigma x_t)$ over the coset. For undirected graphs the seven
+          $T_t$ take only four distinct values,
+          \[
+            T\in\Bigl\{\,1,\ \tfrac{\deg u-1}{n-2},\ \tfrac{\deg v-1}{n-2},\
+            \tfrac{2|E|-2\deg u-2\deg v+2}{(n-2)(n-3)}\,\Bigr\}.
+          \]
+  \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+  (i) The identity $\hat s^\dagger\hat f=\frac1{n!}\widehat{(s\star f)}$ is the correlation
+  theorem. Right-$H$-invariance of $s\star f$ is inherited from $f$; for the left, substitute
+  $\sigma'=\sigma h$ in $(s\star f)(hx)$ and use right-$H$-invariance of $s$.
+  (ii) $\sigma h$ ranges over the permutations agreeing with $\sigma$ at $n-1,n$, so
+  $\sigma h|_{[n-2]}$ is a uniform bijection onto $[n]\setminus\{u,v\}$; the product in
+  \eqref{eq:s} depends on it only through the images of $V(P)\setminus\{n,n-1\}$.
+  (iii) Immediate from (ii), since $S_P$ depends only on the isomorphism type of $P$.
+  (iv) $s(\sigma)$ depends on $\sigma$ only through $(u,v)$, so summing over the coset averages
+  $f(\sigma x_t)$; evaluating the seven representatives gives the four listed statistics.
+\end{proof}
+
+\begin{remark}[Seven collapses to four]\label{rem:four}
+  The seven double cosets contribute the edges $(n,n{-}1)$, $(n{-}1,n)$, $(n,n{-}2)$,
+  $(n{-}2,n{-}1)$, $(n{-}2,n)$, $(n{-}1,n{-}2)$, $(n{-}2,n{-}3)$. Undirected, these pair up into
+  four rooted patterns --- $K_2$, $P_3$ attached at $u$, $P_3$ attached at $v$, and $2K_2$ --- and
+  correspondingly $T_1=T_2$, $T_3=T_5$, $T_4=T_6$. So for a simple undirected graph the reduced
+  Skew Spectrum ($k=3$) has at most $4\times4=16$ distinct scalars, not $49$; the $49$ is the count
+  for directed or weighted data.
+\end{remark}
+
+\section{Completeness of the reduced $k$-correlation}\label{sec:complete}
+
+\begin{theorem}[The identity coset recovers the unreduced correlation]\label{thm:identity}
+  For $\{0,1\}$-valued $f$ and every $G_{k-2}$,
+  \[
+    (s^{(k)}\star f)(e)\;=\;\skewsp^{(k-1)}_f(G_{k-2}).
+  \]
+\end{theorem}
+
+\begin{proof}
+  Since $f$ is $\{0,1\}$-valued and right-$H$-invariant, $f(\sigma)^2=f(\sigma)=f(\sigma h)$ for
+  $h\in H$. Hence
+  \[
+    (s\star f)(e)=\frac1{n!}\sum_{\sigma}\frac{f(\sigma)^2}{|H|}\sum_{h\in H}\prod_{l=1}^{k-2}f(\sigma hg_l)
+    =\frac1{n!\,|H|}\sum_{h\in H}\sum_{\sigma}f(\sigma h)\prod_{l=1}^{k-2}f(\sigma hg_l).
+  \]
+  For each fixed $h$ the substitution $\sigma'=\sigma h$ is a bijection of $\Sn$, so the inner sum
+  is independent of $h$ and equals $n!\,\skewsp^{(k-1)}_f(G_{k-2})$; the $|H|$ cancels.
+\end{proof}
+
+\begin{corollary}[Sandwich]\label{cor:sandwich}
+  $\bigl\{\inj(P,A):|E(P)|\le k-1\bigr\}\ \preceq\ \text{reduced }k\text{-spectrum}\ \preceq\
+    \bigl\{\inj(H,A):|E(H)|\le k\bigr\}.$
+\end{corollary}
+
+\begin{proof}
+  Lower: by Theorem~\ref{thm:identity} and Lemma~\ref{lem:dict}, the identity-coset entry of the
+  argument $P$ is a positive multiple of $\inj(P,A)$, and by Theorem~\ref{thm:structure}(iii) $P$
+  ranges over all patterns with at most $k-1$ edges and at most $n$ vertices. Upper: $\hat
+    s=\hat r\tau$ with $\tau$ a self-adjoint projector, so the reduced entry is $\tau$ applied to the
+  unreduced one, which by Lemma~\ref{lem:dict} lies in the span of motif counts with $\le k$ edges.
+\end{proof}
+
+\begin{corollary}[The reduced $k$-spectrum is complete]\label{cor:complete}
+  For simple undirected graphs the reduced $k$-spectrum is a complete invariant at
+  $k=\binom n2+1\in O(n^2)$. Moreover, writing $k^{\mathrm{red}}_{\max}(n)$ for the least
+  sufficient $k$,
+  \[
+    k^{\mathrm{red}}_{\max}(n)\in\{k_{\max}(n)-1,\ k_{\max}(n)\}.
+  \]
+\end{corollary}
+
+\begin{proof}
+  Combine Corollary~\ref{cor:sandwich} with Theorem~\ref{thm:companion}. Put $m^\ast=k_{\max}-1$,
+  the least edge count that separates. The lower inclusion gives separation as soon as
+  $k-1\ge m^\ast$, i.e.\ $k\ge k_{\max}$; the upper inclusion forbids it when $k<m^\ast$.
+\end{proof}
+
+This should be contrasted sharply with the doubly-reduced spectrum, which is incomplete at
+\emph{every} $k$ (\emph{Other observations on $k$-correlations}, Proposition \emph{Bounded
+  family, hence incomplete}): it sees only a bounded, $n$-independent family
+of $19$ motifs on at most six vertices.
+
+\begin{remark}[Weighted data]
+  The proof of Theorem~\ref{thm:identity} uses $f^2=f$. For weighted $f$ the identity coset instead
+  returns the motif count of $P$ with its \emph{root edge doubled}, and whether those, together
+  with the remaining six coset entries, still suffice is left open here.
+\end{remark}
+
+\section{Cost}\label{sec:cost}
+
+How much the reduction saves depends on two numbers: how many distinct arguments the spectrum
+has, and what each one costs. The first is not what \cite{mosksp} states.
+
+\begin{proposition}[Argument count]\label{prop:count}
+  The number of distinct arguments of the reduced (or unreduced) $k$-spectrum is
+  \[
+    N_k=\#\bigl\{\text{edge-rooted patterns, }\le k-1\text{ edges, no isolated vertices},
+    \le n\text{ vertices}\bigr\}\big/\cong\;=\;2^{\Theta(\min(k\log k,\ n^2))} .
+  \]
+  In particular $N_k$ is \emph{independent of $n$} whenever $2k\le n$, since a pattern with $k-1$
+  edges and no isolated vertex has at most $2(k-1)$ vertices.
+\end{proposition}
+
+This corrects the count of $O(n^{2(k-2)})$ group arguments stated in \cite{mosksp}: that is the size
+of $(\Sn/H)^{k-2}$ before quotienting by Theorem~\ref{thm:structure}(iii), and it overstates the
+number of \emph{distinct} entries badly. The element-distinctness and element-ordering
+theorems \cite[Theorems 4.5 and 4.6]{mosksp} are the first two steps of this quotient; the diagonal $H$-action is
+the rest of it. Exhaustive census at $n=7$:
+
+\begin{center}
+  \begin{tabular}{rrrr}
+    \toprule
+    $k$  & $N_k$ (reduced) & $\binom{7}{k-2}$ (doubly reduced) & $n^{2(k-2)}$ (count in \cite{mosksp}) \\
+    \midrule
+    $3$  & $4$             & $7$                               & $4.2\cdot10^{1}$                      \\
+    $4$  & $14$            & $21$                              & $1.8\cdot10^{3}$                      \\
+    $5$  & $46$            & $35$                              & $7.4\cdot10^{4}$                      \\
+    $7$  & $379$           & $21$                              & $1.3\cdot10^{8}$                      \\
+    $9$  & $1815$          & $1$                               & $2.3\cdot10^{11}$                     \\
+    $12$ & $7112$          & $0$                               & $1.7\cdot10^{16}$                     \\
+    $23$ & $12208$         & $0$                               & $1.2\cdot10^{34}$                     \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+Two things are visible. The doubly-reduced count peaks at $k=5,6$ and hits zero at $k=10$ --- the
+sense in which that heuristic ``caps'' $k$ at $9$ --- while $N_k$ keeps growing to the total
+number of edge-rooted graphs on at most $7$ vertices. And the $n^{2(k-2)}$ of
+\cite{mosksp} is an
+overcount by many orders of magnitude.
+
+We price the two objects under both natural models: the algorithm as specified in
+\cite{mosksp}, and
+the motif-counting route that Lemma~\ref{lem:dict} makes available. Let $\tw(P)$ denote
+treewidth; a pattern with $j$ edges has $\tw\le j/5.769+O(\log n)$, and always $\tw\le n-1$.
+
+\paragraph{Per argument, the algorithm of \cite{mosksp}.}
+For the unreduced spectrum one must build $r^{(k)}(G_{k-2},\cdot)$ at all $n!$ points of $\Sn$
+and take a Fourier transform over $\Sn$: $O(k\,n!)$ for the evaluation and
+$O(n!\log^2 n!)$ for the transform \cite{maslen}, i.e.\ $\tilde O(k\,n!)$. For the reduced
+spectrum, \eqref{eq:s} lives on $\Sn/H$: only $n(n-1)$ points, and the transform costs $O(n^3)$
+(or $O(n^2)$ \cite{clausen}). The remaining work is precomputing $s^{(k)}$, which by
+Theorem~\ref{thm:structure}(ii) is a rooted subgraph count --- $O(n^{|V(P)|})$ naively,
+$O(n^{\tw(P)+3})$ by dynamic programming over a tree decomposition with the two root vertices
+added to every bag.
+
+\paragraph{Per argument, via the motif dictionary.} The unreduced spectrum at fixed $G_{k-2}$ is,
+across all $\rho\in\Lambda_n$, the correlation $\skewsp^{(k)}(G_{k-2},x)$ for $x\in\Sn/H$: that
+is $n(n-1)$ motif counts of $k$-edge patterns, so $O(n^{\tw+3})$ in total. The reduced spectrum
+costs the same. \emph{Under this model the reduction saves nothing per argument}; what it saves
+is output size, $n(n-1)$ scalars against $7$.
+
+\paragraph{Why the $O(n)$ dynamic program of \cite{mosksp} does not generalise.}
+The doubly-reduced algorithm evaluates the $(n-2)!$-term average in \eqref{eq:s} as
+$\frac1{n-2}\sum_{j=1}^{n-2}\prod_l P_{i_l}(g_l,\sigma,j)$ --- a single sum over one shared free
+index $j$. That works because each of the seven double-coset representatives moves only
+$n-3,\dots,n$, so every factor depends on $h$ through the single value $h(n-2)$. For a general
+$g_l\in\Sn/H$ the $k-2$ edges involve up to $2(k-2)$ distinct free vertices and the average is a
+genuine rooted subgraph count. This is the same fact that confines the doubly-reduced motifs to
+four vertices, seen from the algorithmic side.
+
+\paragraph{Totals.}
+
+\begin{center}
+  \begin{tabular}{lcccc}
+    \toprule
+                                       & arguments        & scalars/arg.            & cost per argument  & complete?    \\
+    \midrule
+    $k$-spectrum (as in \cite{mosksp}) & $N_k$            & $n(n-1)$                & $\tilde O(k\,n!)$  & yes          \\
+    $k$-spectrum (motif route)         & $N_k$            & $n(n-1)$                & $O(n^{\tw+3})$     & yes          \\
+    \textbf{reduced} $k$-spectrum      & $N_k$            & $\le7$ ($4$ undirected) & $O(n^{\tw+3}+n^3)$ & \textbf{yes} \\
+    doubly-reduced $k$-spectrum        & $\binom{7}{k-2}$ & $\le7$                  & $O(n^3)$           & \textbf{no}  \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\begin{corollary}[The two regimes]\label{cor:regimes}
+  \emph{Fixed $k$.} $N_k=\Theta_k(1)$ by Proposition~\ref{prop:count}, so the reduced
+  $k$-spectrum costs $O_k\bigl(n^{\tw+3}+n^3\bigr)$, polynomial in $n$ --- against $O(n^3)$ for the
+  doubly-reduced one. This is the practically relevant regime, and the extra polynomial factor
+  buys completeness for every graph that any bounded-motif invariant can distinguish.
+
+  \emph{$k=\Theta(n^2)$.} $N_k=2^{\Theta(n^2)}$, so \emph{writing the invariant down} costs
+  $2^{\Theta(n^2)}$ for the unreduced and reduced spectra alike, dominated by the argument count.
+\end{corollary}
+
+\begin{remark}[Honest caveat]
+  Corollary~\ref{cor:complete} is a statement about which invariants suffice, not a practical
+  algorithm: at $k=\Theta(n^2)$ the output alone is $2^{\Theta(n^2)}$, far worse than Babai's
+  $n^{O(\log^2 n)}$ for isomorphism itself. But \emph{certifying} non-isomorphism is cheap: by the
+  proof of Theorem~\ref{thm:companion} the single motif $H=G_1$ already separates, so one argument
+  of the reduced spectrum suffices once it is known.
+\end{remark}
+
+\paragraph{What to use.}
+The comparison that matters for practice is the reduced against the doubly-reduced $k$-spectrum
+at fixed $k$. Both cost a polynomial in $n$; both report at most $7$ scalars per argument. They
+differ only in how many arguments they admit --- $N_k$ against $\binom7{k-2}$ --- and that is
+precisely the difference between a complete invariant and one that is provably incomplete at
+every $k$. At $k=3$ the two coincide (Remark~\ref{rem:four}: a single $g_1$ has exactly the seven
+double cosets as its diagonal orbits, four of them distinct undirected), so nothing is lost by
+the double reduction for the original Skew Spectrum; the divergence begins at $k=4$.
+
+\section{Numerical verification}\label{sec:numerics}
+
+\texttt{verification/reduced\_spectrum.py} re-derives every claim above by brute force over
+$\Sn$, reusing none of the theory. \textbf{[A]} $s^{(k)}$ computed from the group definition
+\eqref{eq:s} matches the rooted density of Theorem~\ref{thm:structure}(ii), and the seven values
+$(s\star f)(x_t)$ match the motif-side formula (iv), to machine precision (worst deviation
+$1.7\cdot10^{-16}$). \textbf{[B]} The identity $(s\star f)(e)=\skewsp^{(k-1)}(G_{k-2})$ of
+Theorem~\ref{thm:identity} holds exactly on $K_2,P_3,2K_2,K_3,K_{1,3},P_4,C_4$ at $n=6$, all with
+non-zero values. \textbf{[C]} Three independent routes give $N_3=4$: the $s$-profiles of all
+$g_1\in\Sn$ fall into exactly four classes, the seven double cosets reach exactly those four, and
+a direct census of edge-rooted patterns agrees --- confirming Remark~\ref{rem:four}.
+\textbf{[D]} The census of Proposition~\ref{prop:count} is reproduced exhaustively at $n=7$.
+\textbf{[E]} Exhaustively over all graphs on $5,6,7$ nodes,
+$k^{\mathrm{red}}_{\max}=3,4,5$ against $k_{\max}=4,4,6$ --- inside the range of
+Corollary~\ref{cor:complete} in every case, and at its lower end twice.
+
+\section{Conclusions}\label{sec:conclusions}
+
+\begin{itemize}
+  \item The reduced $k$-spectrum \textbf{is complete} for simple undirected graphs at
+        $k=\binom n2+1$, with $k^{\mathrm{red}}_{\max}\in\{k_{\max}-1,k_{\max}\}$
+        (Theorem~\ref{thm:identity}, Corollaries~\ref{cor:sandwich} and~\ref{cor:complete}). The
+        projection $\tau_{\mathbb{S}_{n-2}}$ costs no expressivity worth speaking of.
+  \item All the loss is in the \emph{double} reduction, which collapses the argument count from
+        $N_k$ to $\binom7{k-2}$ and is incomplete at every $k$.
+  \item The reduction's real benefit is cost: $\tilde O(k\,n!)\to O(n^{\tw+3}+n^3)$ per argument
+        under the algorithm of \cite{mosksp}, and $n(n-1)\to7$ scalars of output.
+  \item Two counts in \cite{mosksp} need correcting along the way: the arguments number $N_k$,
+        not $n^{2(k-2)}$ (Proposition~\ref{prop:count}); and for undirected data the seven double
+        cosets collapse to four (Remark~\ref{rem:four}), so the reduced Skew Spectrum carries at
+        most $16$ distinct scalars, not $49$.
+\end{itemize}
+
+\begin{thebibliography}{9}
+
+  \bibitem{mosksp} A. Bellante, M. Pl\'avala and A. Luongo.
+  The Generalized Skew Spectrum of Graphs.
+  arXiv:2505.23609, 2025.
+
+  \bibitem{clausen} M. Clausen and U. Baum.
+  Fast Fourier transforms for symmetric groups: theory and implementation.
+  \emph{Mathematics of Computation} 61(204):833--847, 1993.
+
+  \bibitem{maslen} D. K. Maslen.
+  The efficient computation of Fourier transforms on the symmetric group.
+  \emph{Mathematics of Computation} 67(223):1121--1147, 1998.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,416 @@
+\documentclass[11pt]{article}
+
+\usepackage[left=0.9in,right=0.9in,top=0.9in,bottom=0.9in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{xcolor}
+
+%%%% macros, matching the arXiv version (arXiv:2505.23609)
+\newcommand{\ale}[1]{\textcolor{red}{#1}}
+\newcommand{\skewsp}{\mathcal{S}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Sn}{\mathbb{S}_n}
+\newcommand{\inj}{\operatorname{inj}}
+\newcommand{\suB}{\operatorname{sub}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\tw}{\operatorname{tw}}
+\newcommand{\Irr}{\mathrm{Irr}}
+\newcommand{\pairs}{[n]^{\underline{2}}}
+\newcommand{\ff}[2]{#1^{\underline{#2}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{openproblem}{Open problem}
+\newtheorem{example}{Example}
+\newtheorem{remark}{Remark}
+
+
+\title{How far apart are the $k$-correlations of non-isomorphic graphs?}
+\author{Alessandro Luongo}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  A $k$-correlation vector is a point in Euclidean space attached to a graph, and non-isomorphic
+  graphs land on different points. For an algorithm that only ever sees that point --- in
+  particular for a quantum algorithm handed copies of a state built from it --- what matters is
+  not merely that the points differ but \emph{by how much}: a separation of $1/\mathrm{poly}(n)$
+  would mean polynomially many copies suffice, whereas an exponentially small one would not.
+
+  This note settles the question, and the answer is a trichotomy rather than a uniform bound.
+  The coordinates are motif densities, so they are integer multiples of $1/\ff{n}{m}$ for a
+  motif on $m$ vertices; a coordinate is therefore never nonzero-but-negligible, and the whole
+  question reduces to \emph{how small a motif already tells the two graphs apart}. Writing
+  $m^\ast$ for that number: the separation is at least $1/\ff{n}{m^\ast}$ always, which is
+  $1/\mathrm{poly}(n)$ exactly when $m^\ast=O(1)$, and which is the case for all but an $O(1/n)$
+  fraction of random pairs. Against this, $m^\ast\le n$ gives an unconditional floor of $1/n!$,
+  and there are adversarial pairs --- already recorded in the companion notes --- on which
+  \emph{every} $k$-correlation with $k\le\alpha n/2$ agrees exactly, so that the separation is
+  not small but zero. A uniform $1/\mathrm{poly}(n)$ guarantee is therefore false, and no
+  procedure reading only the truncated vector can distinguish those graphs at any number of
+  copies.
+\end{abstract}
+
+\section{Introduction}
+
+Fix $n$ and let $G$ be a simple graph on $n$ nodes with adjacency matrix $A$. Collecting the
+$k$-correlations of \cite{mosksp} for $k\le K$ into one vector gives a map
+\[
+  \Phi_K:\ \{\text{graphs on }n\text{ nodes}\}\ \longrightarrow\ \R^{D_K},
+  \qquad
+  \Phi_K(G)\;=\;\bigl(\skewsp^{(k)}_f(G_{k-1})\bigr)_{k\le K},
+\]
+constant on isomorphism classes, and --- once $K$ is large enough --- injective on them. This is
+the feature map that any downstream algorithm actually consumes.
+
+Injectivity alone is a weak guarantee. An algorithm that estimates the coordinates of $\Phi_K(G)$
+from samples, or that is handed copies of a quantum state whose amplitudes are those
+coordinates, pays a price governed by the \emph{distance} between the vectors it must tell apart:
+distinguishing two unit vectors at $\ell_2$ distance $\delta$ costs $\Theta(1/\delta^2)$ copies.
+So the operative question is whether
+\begin{equation}\label{eq:question}
+  \bigl\|\Phi_K(G_1)-\Phi_K(G_2)\bigr\|\ \ge\ \frac{1}{\mathrm{poly}(n)}
+  \qquad\text{whenever } G_1\not\cong G_2 .
+\end{equation}
+
+We show that \eqref{eq:question} is false as stated, that it fails for a precise and structural
+reason, and that it nevertheless holds --- with an explicit constant --- on the pairs one
+actually meets. Everything rests on one elementary observation, Lemma~\ref{lem:granularity}:
+because motif counts are integers, each coordinate of $\Phi_K$ lives on a lattice whose spacing
+is known in advance, so no coordinate can be nonzero and yet arbitrarily small. The size of that
+spacing is set by the number of \emph{vertices} of the motif, and the whole problem collapses to
+asking how few vertices a distinguishing motif can have.
+
+\section{Preliminaries}\label{sec:prelim}
+
+\paragraph{Notation.}
+$[n]=\{1,\dots,n\}$ and $\pairs$ is the set of ordered pairs of distinct indices. We write
+$\ff{n}{m}=n(n-1)\cdots(n-m+1)=n!/(n-m)!$ for the falling factorial, so that $\ff{n}{m}$ is the
+number of placements of an $m$-vertex motif in $[n]$ and $\ff{n}{m}\le n^m$. A \emph{motif} is a
+directed multigraph with no isolated vertices; $\inj(H,A)$ is its number of injective
+homomorphisms into $A$, and $|V(H)|$ its number of vertices. $A\in\{0,1\}^{n\times n}$ is
+symmetric with zero diagonal, $f(\sigma)=A_{\sigma(n),\sigma(n-1)}$, and $\Sn$, $\mathbb{S}_{n-2}$
+and the transversals are as in the companion notes. For a vector $x$ we use $\|x\|_\infty$ and
+$\|x\|_2$; note $\|x\|_2\ge\|x\|_\infty$, so every lower bound below holds in both norms.
+
+\paragraph{Imported facts.}
+We use three results from the companion notes without reproving them, citing them by name so the
+references survive renumbering.
+
+\begin{lemma}[\emph{Completeness of $k$-correlations}, Lemma \emph{The correlation-motif identity}]\label{lem:dict}
+  Let $H$ be the motif read off from $G_{k-1}$, with $m=|V(H)|$ vertices and $k$ edges. Then
+  \[
+    \skewsp^{(k)}_f(G_{k-1})\;=\;\frac{(n-m)!}{n!}\,\inj(H,A)\;=\;\frac{\inj(H,A)}{\ff{n}{m}} .
+  \]
+  As $G_{k-1}$ ranges over $\Sn^{\,k-1}$ the motif $H$ ranges over all isomorphism types with $k$
+  edges and at most $n$ vertices, so $\Phi_K$ carries exactly the information
+  $\{\inj(H,A):|E(H)|\le K,\ |V(H)|\le n\}$.
+\end{lemma}
+
+\begin{theorem}[\emph{Completeness of $k$-correlations}, Theorem \emph{Completeness of $k$-correlations}]\label{thm:companion}
+  For simple graphs the motif counts with at most $\binom n2$ edges determine $G$ up to
+  isomorphism. The certificate is a single motif: $H=G_1$ with its isolated vertices deleted
+  satisfies $\inj(H,G_1)>0=\inj(H,G_2)$ whenever $G_1\not\cong G_2$ have the same number of edges.
+\end{theorem}
+
+\begin{theorem}[\emph{Other observations on $k$-correlations}, \S\emph{A lower bound}]\label{thm:collide}
+  For every $\alpha<1$ and every $n_0$ there is an $n>n_0$ and a pair of non-isomorphic
+  $n$-vertex graphs whose $k$-correlations agree for all $k\le\alpha n/2$. The construction is
+  Ny\'dl's \cite{nydl}; a Cai--F\"urer--Immerman pair \cite{cfi} gives the same conclusion with a
+  worse constant.
+\end{theorem}
+
+\section{Granularity, and the separation it forces}\label{sec:granularity}
+
+\begin{lemma}[Granularity]\label{lem:granularity}
+  Let $H$ be a motif on $m\le n$ vertices and let $A^{(1)},A^{(2)}\in\{0,1\}^{n\times n}$ be
+  adjacency matrices of graphs $G_1,G_2$. The $H$-coordinates of $\Phi(G_1)$ and $\Phi(G_2)$ both
+  lie in the lattice $\frac{1}{\ff{n}{m}}\Z_{\ge0}$, and therefore
+  \[
+    \skewsp_{f_1}(H)-\skewsp_{f_2}(H)\ \in\ \frac{1}{\ff{n}{m}}\,\Z .
+  \]
+  In particular that difference is either $0$ or at least $1/\ff{n}{m}\ \ge\ n^{-m}$ in absolute
+  value: a coordinate can never be nonzero and yet arbitrarily small.
+\end{lemma}
+
+\begin{proof}
+  By Lemma~\ref{lem:dict} the coordinate is $\inj(H,A^{(i)})/\ff{n}{m}$. For $\{0,1\}$-valued $A$
+  every term of $\inj(H,A)=\sum_\psi\prod_{(a,b)\in E(H)}A_{\psi(a),\psi(b)}$ is $0$ or $1$, so
+  $\inj(H,A^{(i)})$ is a non-negative integer. Both coordinates carry the same denominator
+  $\ff{n}{m}$, which depends only on $H$ and $n$, so their difference is an integer multiple of
+  $1/\ff{n}{m}$. Finally $\ff{n}{m}=n(n-1)\cdots(n-m+1)\le n^m$.
+\end{proof}
+
+The lemma moves the entire question onto a combinatorial quantity.
+
+\begin{definition}[Certificate size]\label{def:mstar}
+  For $G_1\not\cong G_2$ on $n$ nodes put
+  \[
+    m^\ast(G_1,G_2)\;:=\;\min\bigl\{\,|V(H)|\ :\ H\text{ a motif with }\inj(H,G_1)\neq\inj(H,G_2)\,\bigr\},
+  \]
+  the fewest vertices of a motif that already tells the two graphs apart. It is well defined and
+  at most $n$: by Theorem~\ref{thm:companion} the motif $H=G_1$ minus isolated vertices
+  separates, and it has at most $n$ vertices.
+\end{definition}
+
+\begin{theorem}[Separation]\label{thm:separation}
+  Let $G_1\not\cong G_2$ be graphs on $n$ nodes and let $K\ge\binom n2$, so that $\Phi_K$ sees
+  every motif. Then
+  \[
+    \bigl\|\Phi_K(G_1)-\Phi_K(G_2)\bigr\|_2
+    \;\ge\;\bigl\|\Phi_K(G_1)-\Phi_K(G_2)\bigr\|_\infty
+    \;\ge\;\frac{1}{\ff{n}{m^\ast}}
+    \;\ge\;n^{-m^\ast}.
+  \]
+  If $K$ is smaller, the same bound holds provided some motif with at most $K$ edges attains
+  $m^\ast$.
+\end{theorem}
+
+\begin{proof}
+  By Definition~\ref{def:mstar} there is a motif $H$ on $m^\ast$ vertices with
+  $\inj(H,G_1)\neq\inj(H,G_2)$, and by Corollary \emph{Which motifs occur} of the companion note
+  that motif is one of the coordinates of $\Phi_K$. Apply Lemma~\ref{lem:granularity} to that
+  coordinate: the difference is a nonzero integer multiple of $1/\ff{n}{m^\ast}$, hence at least
+  $1/\ff{n}{m^\ast}$ in absolute value. The $\ell_\infty$ norm is at least the size of any single
+  coordinate, and $\|\cdot\|_2\ge\|\cdot\|_\infty$.
+\end{proof}
+
+Three consequences, in decreasing order of comfort.
+
+\begin{corollary}[Inverse-polynomial separation, when the certificate is small]\label{cor:poly}
+  If $m^\ast(G_1,G_2)\le c$ for a constant $c$, then the vectors are separated by at least
+  $n^{-c}$. Concretely, taking $H=K_2$ gives $\skewsp(K_2)=\inj(K_2,A)/\ff n2=2|E|/(n(n-1))$, so
+  two graphs with different edge counts are separated by at least
+  \[
+    \frac{2}{n(n-1)}\;=\;\Theta(n^{-2}),
+  \]
+  and two graphs with different triangle counts by at least $6/\ff n3=\Theta(n^{-3})$.
+\end{corollary}
+
+\begin{corollary}[Unconditional floor]\label{cor:floor}
+  For every pair of non-isomorphic graphs on $n$ nodes, the untruncated correlation vector
+  satisfies $\|\Phi(G_1)-\Phi(G_2)\|_\infty\ge 1/\ff nn=1/n!$. The separation is never zero, but
+  this bound is $2^{-\Theta(n\log n)}$ and is useless for a sampling algorithm.
+\end{corollary}
+
+\begin{proof}
+  Immediate from Theorem~\ref{thm:separation} and $m^\ast\le n$ (Definition~\ref{def:mstar}).
+\end{proof}
+
+\begin{corollary}[The bound degrades exactly as the certificate grows]\label{cor:degrade}
+  If $m^\ast=\Omega(n)$ then Theorem~\ref{thm:separation} guarantees only $n^{-\Omega(n)}$.
+  Section~\ref{sec:barriers} shows such pairs exist, and that below the completeness threshold
+  the situation is worse still: the separation is not small, it is zero.
+\end{corollary}
+
+\section{When the bound is good}\label{sec:good}
+
+The pessimistic regime is adversarial rather than generic. Already the crudest coordinate --- the
+edge density, a single motif on two vertices --- separates almost every pair.
+
+\begin{proposition}[Typical pairs are inverse-polynomially separated]\label{prop:typical}
+  Let $G_1,G_2$ be drawn independently from $G(n,1/2)$. Then with probability $1-O(1/n)$ their
+  edge counts differ, so $m^\ast=2$ and
+  \[
+    \bigl\|\Phi_K(G_1)-\Phi_K(G_2)\bigr\|_\infty\ \ge\ \frac{2}{n(n-1)}
+    \qquad\text{for every }K\ge1 .
+  \]
+  Moreover, with probability $\Omega(1)$ the edge-density gap is $\Theta(1/n)$.
+\end{proposition}
+
+\begin{proof}
+  $|E_i|$ is binomial on $N=\binom n2$ trials with parameter $1/2$, so it has standard deviation
+  $\sigma=\tfrac12\sqrt N=\Theta(n)$. Since the two are independent,
+  $\Pr[|E_1|=|E_2|]=\sum_j\Pr[|E_1|=j]\Pr[|E_2|=j]\le\max_j\Pr[|E_1|=j]
+    =\binom{N}{\lfloor N/2\rfloor}2^{-N}=\Theta(N^{-1/2})=\Theta(1/n)$,
+  the middle binomial coefficient being estimated by Stirling's formula.
+  On the complementary event the counts differ, so the $K_2$ coordinate differs and
+  Corollary~\ref{cor:poly} applies. For the last claim, $|E_1|-|E_2|$ has standard deviation
+  $\sqrt2\,\sigma=\Theta(n)$ and is asymptotically normal, so
+  $\bigl||E_1|-|E_2|\bigr|=\Theta(n)$ with probability $\Omega(1)$; dividing by $\binom n2$
+  turns this into a density gap of $\Theta(1/n)$.
+\end{proof}
+
+So the map is well separated on random inputs, and the difficulty is concentrated on
+specially constructed pairs --- which is exactly where graph isomorphism is hard anyway.
+
+\section{Barriers}\label{sec:barriers}
+
+\subsection{Exact collisions kill the uniform statement}
+
+\begin{theorem}[No inverse-polynomial separation below the threshold]\label{thm:nogap}
+  Fix any $\alpha<1$. For infinitely many $n$ there are non-isomorphic $n$-vertex graphs
+  $G_1,G_2$ with
+  \[
+    \Phi_K(G_1)\;=\;\Phi_K(G_2)\qquad\text{for every }K\le\alpha n/2 .
+  \]
+  Consequently \eqref{eq:question} fails for every such truncation, and no procedure whose input
+  is $\Phi_K$ --- classical or quantum, with any number of copies and unbounded time --- can
+  distinguish $G_1$ from $G_2$.
+\end{theorem}
+
+\begin{proof}
+  The pair is that of Theorem~\ref{thm:collide}: all $k$-correlations with $k\le\alpha n/2$
+  agree, so the two vectors are equal coordinate by coordinate. The second claim is not a
+  complexity assumption but a statement about the input: identical inputs produce identical
+  output distributions, whatever the procedure.
+\end{proof}
+
+This is the honest answer to the question. Separation is not merely small on these pairs; the
+feature map does not separate them at all, and $m^\ast>\alpha n$ for them. Only at
+$K=\Omega(n)$ does the vector begin to see the difference, and there
+Theorem~\ref{thm:separation} offers no better than $n^{-\Omega(n)}$.
+
+\subsection{Inverse-polynomial separation is never free}
+
+Even above the threshold, one cannot hope for a good separation from a short vector. The
+following is a packing argument and applies to \emph{any} family of bounded features, not only
+motif densities.
+
+\begin{proposition}[Dimension forced by separation]\label{prop:packing}
+  Let $\Psi:\{\text{graphs on }n\text{ nodes}\}\to[0,1]^D$ be constant on isomorphism classes and
+  suppose $\|\Psi(G_1)-\Psi(G_2)\|_\infty\ge\delta$ for all $G_1\not\cong G_2$. Then
+  \[
+    D\,\log_2\Bigl(1+\frac1\delta\Bigr)\ \ge\ \binom n2-n\log_2 n .
+  \]
+  In particular $\delta\ge n^{-c}$ forces $D=\Omega\bigl(n^2/\log n\bigr)$.
+\end{proposition}
+
+\begin{proof}
+  There are at least $2^{\binom n2}/n!$ isomorphism classes, and by hypothesis they map to points
+  of $[0,1]^D$ that are pairwise at $\ell_\infty$ distance $\ge\delta$. The open
+  $\ell_\infty$-balls of radius $\delta/2$ around them are pairwise disjoint and contained in
+  $[-\delta/2,\,1+\delta/2]^D$, so comparing volumes,
+  \[
+    \frac{2^{\binom n2}}{n!}\cdot\delta^D\ \le\ (1+\delta)^D ,
+    \qquad\text{i.e.}\qquad
+    \frac{2^{\binom n2}}{n!}\ \le\ \Bigl(1+\frac1\delta\Bigr)^{D}.
+  \]
+  Take $\log_2$ and use $\log_2 n!\le n\log_2 n$. For the last sentence, $\delta\ge n^{-c}$ gives
+  $\log_2(1+1/\delta)=O(\log n)$, so $D=\Omega(n^2/\log n)$.
+\end{proof}
+
+The requirement is mild in itself --- the number of motifs with at most $K$ edges passes
+$n^2/\log n$ already for $K=\Theta(\log n/\log\log n)$ --- so Proposition~\ref{prop:packing} is
+not what obstructs \eqref{eq:question}. It is worth recording because it shows the obstruction
+cannot be sidestepped by clever feature engineering: no bounded feature map of sub-quadratic
+dimension separates all graphs inverse-polynomially.
+
+\section{The reduced $k$-correlation}\label{sec:reduced}
+
+Everything above transfers to the object one would actually compute.
+
+\begin{corollary}[Same bounds for the reduced spectrum]\label{cor:reduced}
+  Let $\Phi^{\mathrm{red}}_K(G)$ collect the reduced $k$-correlations for $k\le K$. Then
+  $\|\Phi^{\mathrm{red}}_K(G_1)-\Phi^{\mathrm{red}}_K(G_2)\|_\infty\ge1/\ff{n}{m^\ast}$ under the
+  hypotheses of Theorem~\ref{thm:separation}, and the collisions of Theorem~\ref{thm:nogap}
+  persist.
+\end{corollary}
+
+\begin{proof}
+  By Theorem \emph{The identity coset recovers the unreduced correlation} of the companion note
+  \emph{Completeness and cost of the reduced $k$-spectrum}, the identity-coset entry of the
+  reduced $k$-correlation at argument $G_{k-2}$ equals $\skewsp^{(k-1)}_f(G_{k-2})$. That entry is
+  therefore one of the coordinates handled by Lemma~\ref{lem:granularity}, with the same
+  denominator, and the proof of Theorem~\ref{thm:separation} applies verbatim. For the second
+  claim, the reduced spectrum is a function of the unreduced one, so equal unreduced vectors give
+  equal reduced vectors.
+\end{proof}
+
+\section{The quantum reading}\label{sec:quantum}
+
+Suppose one can prepare $|\psi_G\rangle\propto\Phi_K(G)$, the unit vector along the correlation
+vector. Distinguishing $|\psi_{G_1}\rangle$ from $|\psi_{G_2}\rangle$ with constant confidence
+costs $\Theta(1/\delta^2)$ copies, where $\delta=\||\psi_{G_1}\rangle-|\psi_{G_2}\rangle\|_2$;
+the swap test \cite{buhrman} is the standard primitive. So an inverse-polynomial $\delta$ buys a
+polynomial number of copies, and this is what makes the question worth asking. Three caveats,
+each of which the preceding sections make precise.
+
+\paragraph{The bound is on the unnormalised vector.}
+Theorem~\ref{thm:separation} bounds $\|\Phi(G_1)-\Phi(G_2)\|$, not the distance between the
+normalised states, and normalisation can destroy a gap outright: two vectors that are parallel
+but of different lengths give the \emph{same} state. Appending $\|\Phi(G)\|_2$ --- itself an
+isomorphism invariant --- as one extra coordinate rules this out, since the augmented vectors
+have equal norm only if the originals do. Even then the gap is divided by roughly
+$\max_i\|\Phi(G_i)\|_2$, which grows with the dimension $D_K$; the separation that survives
+normalisation is thus smaller than the raw one by a factor one must track explicitly.
+
+\paragraph{Copy-efficiency is necessary, not sufficient.}
+Nothing above says anything about \emph{preparing} $|\psi_G\rangle$. The cost of doing so is the
+subject of the companion note \emph{Completeness and cost of the reduced $k$-spectrum}, and at
+the truncation needed for completeness the vector has $2^{\Theta(n^2)}$ coordinates, so writing
+it down --- let alone preparing it --- is already prohibitive.
+
+\paragraph{A sanity check on how much to expect.}
+Suppose \eqref{eq:question} held uniformly and the states could be prepared efficiently. Then
+graph isomorphism would lie in $\mathsf{BQP}$, which is open; the best classical bound is Babai's
+quasi-polynomial algorithm \cite{babai}. Theorem~\ref{thm:nogap} shows where the hoped-for
+argument breaks, and it breaks for a concrete reason rather than a complexity-theoretic one: at
+any truncation below $\Omega(n)$ edges the two inputs are literally the same vector.
+
+\section{Conclusions}\label{sec:conclusions}
+
+\begin{itemize}
+  \item Coordinates of the correlation vector are integer multiples of $1/\ff{n}{m}$
+        (Lemma~\ref{lem:granularity}); a coordinate is never nonzero-but-negligible, and the
+        separation question reduces to the certificate size $m^\ast$ of
+        Definition~\ref{def:mstar}.
+  \item The separation is at least $1/\ff{n}{m^\ast}\ge n^{-m^\ast}$
+        (Theorem~\ref{thm:separation}). This is $1/\mathrm{poly}(n)$ precisely when a constant-size
+        motif already separates --- for instance $2/(n(n-1))$ when the edge counts differ --- and
+        that is the case for all but an $O(1/n)$ fraction of random pairs
+        (Proposition~\ref{prop:typical}).
+  \item Unconditionally the separation is at least $1/n!$ (Corollary~\ref{cor:floor}), since the
+        motif $H=G_1$ always certifies. This is never zero but never useful.
+  \item A uniform $1/\mathrm{poly}(n)$ guarantee is \textbf{false}: for every $\alpha<1$ there are
+        non-isomorphic pairs whose $k$-correlations agree exactly for all $k\le\alpha n/2$
+        (Theorem~\ref{thm:nogap}), so the separation is zero and no algorithm reading the vector
+        can help. Inverse-polynomial separation additionally forces
+        $\Omega(n^2/\log n)$ coordinates (Proposition~\ref{prop:packing}).
+  \item All of this holds verbatim for the reduced $k$-correlation
+        (Corollary~\ref{cor:reduced}).
+\end{itemize}
+
+\begin{openproblem}\label{op:tight}
+  Above the completeness threshold, how small can a \emph{nonzero} separation be? We prove the
+  floor $1/n!$ of Corollary~\ref{cor:floor} and, below the threshold, exact collisions. A
+  matching upper bound --- a family of non-isomorphic pairs whose separation is nonzero but
+  $n^{-\Theta(n)}$ --- would show the floor is essentially attained, and is not established here.
+\end{openproblem}
+
+\begin{thebibliography}{9}
+
+  \bibitem{mosksp} A. Bellante, M. Pl\'avala and A. Luongo.
+  The Generalized Skew Spectrum of Graphs.
+  arXiv:2505.23609, 2025.
+
+  \bibitem{babai} L. Babai.
+  Graph isomorphism in quasipolynomial time.
+  In \emph{Proceedings of the 48th Annual ACM Symposium on Theory of Computing}, pp.\ 684--697,
+  2016.
+
+  \bibitem{buhrman} H. Buhrman, R. Cleve, J. Watrous and R. de Wolf.
+  Quantum fingerprinting.
+  \emph{Physical Review Letters} 87(16):167902, 2001.
+
+  \bibitem{cfi} J.-Y. Cai, M. F\"urer and N. Immerman.
+  An optimal lower bound on the number of variables for graph identification.
+  \emph{Combinatorica} 12(4):389--410, 1992.
+
+  \bibitem{nydl} V. N\'ydl.
+  Finite undirected graphs which are not reconstructible from their large cardinality
+  subgraphs. \emph{Discrete Mathematics} 108(1--3):373--377, 1992.
+
+\end{thebibliography}
+
+\end{document}

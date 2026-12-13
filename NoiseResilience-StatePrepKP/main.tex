@@ -1,0 +1,1238 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------------------
+%  Noise resilience of Grover--Rudolph state preparation with noisy QRAM
+% ---------------------------------------------------------------------------
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{thmtools}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,%
+            urlcolor=blue!55!black]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\hypersetup{
+  pdftitle={Noise Resilience of Grover-Rudolph State Preparation with Bucket-Brigade QRAM},
+  pdfauthor={scinawa}
+}
+
+% ------------------------------ macros -------------------------------------
+\newcommand{\ket}[1]{\lvert #1 \rangle}
+\newcommand{\bra}[1]{\langle #1 \rvert}
+\newcommand{\braket}[2]{\langle #1 \vert #2 \rangle}
+\newcommand{\ketbra}[2]{\lvert #1 \rangle\!\langle #2 \rvert}
+\newcommand{\proj}[1]{\ketbra{#1}{#1}}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\newcommand{\dnorm}[1]{\norm{#1}_{\diamond}}
+\newcommand{\tnorm}[1]{\norm{#1}_{1}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\TV}{TV}
+\DeclareMathOperator*{\E}{\mathbb{E}}
+\newcommand{\R}{\mathsf{R}}            % real rotation, following [FFM26]
+\newcommand{\T}{\mathsf{T}}            % T_0 = cos, T_1 = sin, following [FFM26]
+\newcommand{\W}{\mathsf{W}}            % router "wait" state
+\newcommand{\cQ}{\mathcal{Q}}
+\newcommand{\cU}{\mathcal{U}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Pbar}{\overline{P}}
+\newcommand{\tth}{\widetilde{\theta}}
+\newcommand{\tpsi}{\widetilde{\psi}}
+
+\declaretheorem[name=Theorem,numberwithin=section]{theorem}
+\declaretheorem[name=Lemma,sibling=theorem]{lemma}
+\declaretheorem[name=Corollary,sibling=theorem]{corollary}
+\declaretheorem[name=Proposition,sibling=theorem]{proposition}
+\declaretheorem[name=Fact,sibling=theorem]{fact}
+\declaretheorem[style=definition,name=Definition,sibling=theorem]{definition}
+\declaretheorem[style=definition,name=Algorithm,sibling=theorem]{algo}
+\declaretheorem[style=definition,name=Assumption,sibling=theorem]{assumption}
+\declaretheorem[style=remark,name=Remark,sibling=theorem]{remark}
+
+\title{\bfseries Noise Resilience of Grover--Rudolph\\
+       State Preparation with Bucket-Brigade QRAM}
+\author{Alessandro Luongo}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Grover--Rudolph algorithm prepares an amplitude encoding of a probability
+distribution through $n$ levels of prefix-controlled rotations. Let
+$\ket{\tpsi}_Z$ be the noiseless output using angles rounded to $m$ bits, and let
+$\rho$ be the noisy output using the same angles. Our main result bounds
+QRAM noise relative to $\ket{\tpsi}_Z$. Comparing with the original target
+$\ket{\psi_p}=\sum_z\sqrt{p_z}\ket z$ additionally includes angle rounding.
+For independent $\eps$-faithful queries, exact internal-register resets,
+and ideal remaining operations, we prove
+\[
+\begin{aligned}
+  1-\bra{\tpsi}\rho\ket{\tpsi}
+    &\le 8(n-1)m\eps &&\text{(QRAM noise)},\\
+  1-\bra{\psi_p}\rho\ket{\psi_p}
+    &\le \frac{\pi^2}{4}\,n\,4^{-m}+8(n-1)m\eps &&\text{(total error)}.
+\end{aligned}
+\]
+Faithfulness means that each address is bad with probability at most $\eps$
+over noise configurations, while all good addresses in a configuration
+undergo the ideal query with a common final internal state for arbitrary
+bus inputs. The key step extracts an $O(\eps)$ diamond-distance bound from
+the good-branch structure of Hann, Lee, Girvin and Jiang; per-query infidelity
+alone permits quadratic accumulation. The QRAM-noise bound is tight up to
+a constant factor in the abstract model. For bucket-brigade QRAM with
+independent stochastic mixed-unitary router errors of probability $\gamma$
+per time step, the noise contribution is $O(m\gamma n^3)$; the total error
+also includes $O(n4^{-m})$. Separately, we sharpen the angle-stability bound
+of Falc\'o, Falc\'o-Pomares and Matthies from $\TV\le n\eta$ to
+$\TV\le\sqrt n\,\eta$.
+\end{abstract}
+
+\tableofcontents
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+% ===========================================================================
+
+Preparing a quantum state whose amplitudes encode classical data is a basic
+subroutine of quantum algorithms for sampling, Monte Carlo estimation and
+machine learning. A standard construction for a probability distribution
+$p$ on $\bits^n$ is due to Grover and Rudolph~\cite{GR02}. It builds
+$\ket{\psi_p}=\sum_z\sqrt{p_z}\ket{z}$ qubit by qubit. In round $j$, the
+$j$-th qubit is rotated by an angle $\theta_w$ that depends on the prefix
+$w\in\bits^{j-1}$ held by the first $j-1$ qubits. The angle encodes how the
+mass of $p$ on the prefix $w$ splits between the extensions $w0$ and $w1$. A
+fully rigorous treatment, including a stability analysis under angle
+errors, was given recently by Falc\'o, Falc\'o-Pomares and
+Matthies~\cite{FFM26}.
+
+When $p$ is given as classical data, the natural way to implement round $j$
+is a coherent table lookup $\ket{w}\ket{0}\mapsto\ket{w}\ket{\theta_w}$,
+i.e.\ a query to a quantum random access memory (QRAM)~\cite{GLM08a,GLM08b}.
+This is how amplitude encoding is implemented in data-structure-based
+quantum algorithms~\cite{KP17}. QRAM, however, is notoriously sensitive to
+noise. In the fanout architecture a single router error can affect every
+address branch, leading to query infidelity proportional to the memory size
+$N$ under standard local noise models. The
+bucket-brigade architecture~\cite{GLM08a,GLM08b} was conjectured to do much
+better, and Hann, Lee, Girvin and Jiang~\cite{HLGJ21} proved that it does,
+for noise acting on all routers, including inactive ones. In the stochastic
+mixed-unitary model used here, one query has infidelity at most
+$4\gamma T\log N=O(\gamma\log^2N)$, where $\gamma$ is the error probability
+per router per time step and $T=O(\log N)$ is the query time. Their result
+for general noise channels uses a different error-strength parameter and
+does not by itself give the channel-distance bound needed below.
+
+Grover--Rudolph state preparation, however, is not a single query. It makes
+$2(n-1)$ word queries (a computation and an uncomputation per round), each
+addressed by qubits whose state was produced by the previous noisy rounds
+and interleaved with data-dependent rotations. Per-query infidelity bounds
+do not compose linearly in general. Coherent errors add up in amplitude, so
+$k$ operations, each of infidelity $\delta$, can produce infidelity
+$\Theta(k^2\delta)$ (see \cref{prop:necessity}). The question we address is
+therefore:
+\begin{quote}
+  \emph{Does Grover--Rudolph state preparation inherit the noise resilience
+  of bucket-brigade QRAM, and with what dependence on the number of qubits
+  $n$ and the precision $m$ of the stored angles?}
+\end{quote}
+
+\paragraph{Which state is the reference?}
+We distinguish three states throughout the paper. The original target is
+$\ket{\psi_p}=\sum_z\sqrt{p_z}\ket z$. The state $\ket{\tpsi}_Z$ is the
+\emph{noiseless finite-precision output}, obtained with the stored $m$-bit
+angles. The actual noisy output is a generally mixed state $\rho_Z$, written
+$\rho$ when the register is clear. Our main noise theorem compares $\rho$
+with $\ket{\tpsi}_Z$: both circuits use exactly the same angle table.
+The comparison between $\ket{\psi_p}$ and $\ket{\tpsi}_Z$ measures
+\emph{discretization error}. The comparison between $\ket{\psi_p}$ and
+$\rho$ measures \emph{total error}, incorporating both effects. Thus
+$\ket{\psi_p}$ is needed for the accuracy guarantee relative to the original
+input distribution, while $\ket{\tpsi}_Z$ is the reference for QRAM noise.
+
+\paragraph{Our results.}
+We work with an abstract property of noisy QRAM queries, \emph{$\eps$-faithfulness}
+(\cref{def:faithful}). It isolates the structure in Hann et al.'s proof:
+under every noise configuration $c$, the query acts ideally on a set
+$g(c)$ of ``good'' addresses, leaving the internal registers in a state that
+does not depend on which good address was queried, and every fixed address
+is good except with probability at most $\eps$. Bucket-brigade QRAM of depth
+$d$ is $\eps$-faithful with $\eps\le\gamma Td$ (\cref{fact:hann}), and an
+$\eps$-faithful query has infidelity at most $4\eps$ (\cref{cor:hann-fidelity}).
+Thus $\eps$ controls the per-query infidelity from above; it need not be a
+lower bound, since a configuration classified as bad may still act ideally.
+
+\begin{theorem}[Informal version of \cref{thm:main}]
+\label{thm:informal}
+Suppose that Grover--Rudolph state preparation on $n$ qubits stores its
+angles with $m\ge1$ bits of precision in QRAMs whose single-bit queries are
+$\eps$-faithful. Assume independent query noise, freshly initialized
+internal registers before each query, and ideal remaining operations. If
+$\ket{\tpsi}_Z$ is the output with ideal queries and $\rho$ is the output
+with noisy queries using the same stored angles, then
+\[
+  1-\bra{\tpsi}\rho\ket{\tpsi}\;\le\;8(n-1)m\eps .
+\]
+\end{theorem}
+
+This bound isolates QRAM noise and holds for every $m\ge1$.
+If the stored angles are obtained by rounding those of the original
+input distribution $p$, a separate discretization estimate gives the
+\emph{total-error} guarantee (\cref{cor:total-error})
+\[
+  1-\bra{\psi_p}\rho\ket{\psi_p}
+  \;\le\;\frac{\pi^2}{4}\,n\,4^{-m}+8(n-1)m\eps .
+\]
+Choosing $m=\lceil\frac12\log_2(1/\eps)\rceil$ for $0<\eps\le1/2$ makes
+this total error $O(n\eps\log(1/\eps))$. The noise dependence $nm\eps$ is
+tight up to a constant factor in the abstract faithful-query model
+(\cref{prop:tight}); the discretization estimate is separately tight in
+the small-error regime (\cref{lem:discretization}).
+
+\begin{corollary}[Informal version of \cref{cor:bb}]
+Under the same assumptions, suppose the bucket-brigade routers independently
+suffer stochastic mixed-unitary errors of probability $\gamma$ per time step.
+Then the infidelity relative to the
+noiseless finite-precision state $\ket{\tpsi}_Z$ is $O(m\gamma n^3)$.
+Relative to the original target $\ket{\psi_p}$, the total infidelity is
+$O(m\gamma n^3+n4^{-m})$. No quantum error correction is assumed.
+\end{corollary}
+
+High fidelity to the finite-precision reference follows when
+$\gamma mn^3\ll1$. High fidelity to the original target additionally
+requires $n4^{-m}\ll1$. The noise requirement is polynomial in the number
+of qubits $n=\log_2 N$. For fanout QRAM, the corresponding $O(\gamma NT)$
+estimate for a last-level query instead requires
+$\gamma\ll2^{-n}/n$~\cite{HLGJ21}.
+
+\paragraph{Techniques.}
+The proof is modular and has three parts.
+\begin{enumerate}
+  \item \emph{Faithful queries are linearly close in diamond norm}
+        (\cref{lem:diamond}). An $\eps$-faithful noisy query $\widetilde\cQ$
+        satisfies $\frac12\dnorm{\widetilde\cQ-\cU_x}\le4\eps$, where $\cU_x$
+        is the ideal query. This is the step that makes the composition
+        linear. For a generic channel, infidelity $\eps$ (even over
+        entangled inputs) only implies diamond distance $\sqrt{\eps}$, and
+        this is attained by coherent errors. The proof refines the
+        good/bad-branch decomposition of~\cite{HLGJ21}. The bad branches can
+        add an error in amplitude of size up to $\sqrt\eps$ under each
+        configuration. Faithfulness forces this error to live on the bad
+        addresses, so it averages to $O(\eps)$ over configurations.
+  \item \emph{Composition.} By subadditivity of the diamond norm, the
+        $2(n-1)m$ noisy single-bit queries of the algorithm contribute at
+        most $8(n-1)m\eps$ in trace distance from the noiseless
+        finite-precision output (\cref{thm:main}). The same
+        argument shows that \emph{any} $k$-query algorithm run with
+        independent $\eps$-faithful query channels is $4k\eps$-close to its ideal version
+        (\cref{cor:kquery}).
+  \item \emph{Discretization.} Rounding the angles to $m$ bits costs
+        infidelity at most $1-\cos^{2n}\eta\le n\eta^2$ with
+        $\eta=\pi2^{-(m+1)}$ (\cref{lem:discretization}). The proof is a
+        one-line recursion for the overlap of two Grover--Rudolph states.
+        Combining this estimate with the noise theorem's trace-distance
+        bound gives \cref{cor:total-error}. As a by-product we get $\TV(p,\widetilde p)\le\sqrt n\,\eta$ for
+        arbitrary angle perturbations of size $\eta$, improving the bound
+        $n\eta$ of~\cite[Sec.~4]{FFM26} (\cref{cor:tv}).
+\end{enumerate}
+
+\paragraph{Related work.}
+Grover and Rudolph~\cite{GR02} introduced the construction, and~\cite{FFM26}
+gives a self-contained correctness proof, a total-variation stability
+theorem for perturbed angles, and an ancilla-free compilation of each round
+as a uniformly controlled rotation. The QRAM model and the bucket-brigade
+architecture are due to Giovannetti, Lloyd and Maccone~\cite{GLM08a,GLM08b}.
+Arunachalam et al.~\cite{AGJ+15} studied its robustness. For a class of
+error models, they proved that using bucket-brigade QRAM for Grover search
+requires error rates $o(2^{-n/2})$, and conjectured a corresponding
+requirement for algorithms with super-polynomially many queries. Algorithms
+with polynomially many queries may tolerate polynomially small error rates.
+Grover--Rudolph state preparation has only $O(nm)$ queries, which is
+polynomial in $n$ when $m$ is. Hann et
+al.~\cite{HLGJ21} proved polylogarithmic query infidelity for arbitrary
+noise, including noise on inactive routers. They also analysed two-level
+routers, hybrid architectures and error-corrected QRAM. Our contribution is
+to derive a composable channel bound from their good-branch structure in the
+stochastic mixed-unitary model, and use it in Grover--Rudolph state preparation.
+
+\paragraph{Organization.}
+\Cref{sec:background} fixes notation and recalls the Grover--Rudolph
+algorithm, the QRAM model, the noise model and the results of~\cite{HLGJ21}
+that we build on. It ends with the precise algorithm we analyse
+(\cref{alg:grqram}). \Cref{sec:analysis} contains the analysis:
+correctness of the noiseless circuit, the discretization lemma, the
+diamond-norm lemma for faithful queries, the main QRAM-noise theorem,
+the total-error corollary, their instantiation for bucket-brigade QRAM,
+the tightness result, and the coherent-error counterexample. \Cref{sec:discussion} lists open problems.
+
+% ---------------------------------------------------------------------------
+\subsection{Notation and background}
+\label{sec:background}
+% ---------------------------------------------------------------------------
+
+\subsubsection{Notation and distance measures}
+\label{sec:notation}
+
+Throughout $n,m$ are positive integers and all logarithms are base~$2$.
+We write $\bits^{<n}=\bigcup_{j=0}^{n-1}\bits^j$.
+For a string $z=z_1\cdots z_n\in\bits^n$ and
+$j\in\{1,\dots,n\}$ we write $z_{<j}=z_1\cdots z_{j-1}$ and
+$z_{\le j}=z_1\cdots z_j$. The empty string is $\varnothing$, $\bits^0=\{\varnothing\}$,
+and $wb$ denotes concatenation. We identify $\bits^n$ with the computational
+basis of $n$ qubits, written in prefix order: qubit $j$ holds $z_j$. Register
+names are written as subscripts when helpful, e.g.\ $\ket{a}_A\ket{b}_B$. For
+an operator $X$ on a register, $X\otimes I$ denotes its extension by the
+identity, and we often omit the~$\otimes I$.
+
+A \emph{channel} is a completely positive trace-preserving map. For a
+unitary $U$ we write $\cU(\rho)=U\rho U^\dagger$. The trace distance is
+$D(\rho,\sigma)=\frac12\tnorm{\rho-\sigma}$, and the diamond distance
+between channels $\Phi_1,\Phi_2$ on a register $X$ is
+$\frac12\dnorm{\Phi_1-\Phi_2}$. For $\Delta=\Phi_1-\Phi_2$,
+$\dnorm{\Delta}=\max_{\rho}\tnorm{(\Delta\otimes\mathrm{id}_{X'})(\rho)}$,
+the maximum ranging over states on $X\otimes X'$ with $X'\cong X$~\cite{Wat18}.
+For a pure state $\ket\psi$ and a state $\rho$ we use the (squared) fidelity
+\[
+  F(\psi,\rho)\;=\;\bra\psi\rho\ket\psi ,
+\]
+and the \emph{infidelity} is $1-F(\psi,\rho)$. For a pure second argument we
+write $F(\psi,\phi)=\abs{\braket{\psi}{\phi}}^2$.
+We use the following standard facts.
+
+\begin{fact}[see e.g.~\cite{NC10,Wat18}]
+\label{fact:distances}
+\leavevmode
+\begin{enumerate}
+  \item[(a)] (Contractivity) $D(\Phi(\rho),\Phi(\sigma))\le D(\rho,\sigma)$
+        for every channel $\Phi$, in particular for partial traces.
+  \item[(b)] (Subadditivity and stability) For channels $\Phi_i,\Phi_i'$,
+        $\frac12\dnorm{\Phi_k\circ\cdots\circ\Phi_1-\Phi'_k\circ\cdots\circ\Phi'_1}
+        \le\sum_{i=1}^k\frac12\dnorm{\Phi_i-\Phi_i'}$, and
+        $\dnorm{\Delta\otimes\mathrm{id}}=\dnorm{\Delta}$.
+  \item[(c)] For a pure state $\psi$ and states $\rho,\sigma$:
+        $F(\psi,\rho)\ge F(\psi,\sigma)-D(\rho,\sigma)$. In particular,
+        $1-F(\psi,\rho)\le D(\proj\psi,\rho)$.
+  \item[(d)] For pure states,
+        $D(\proj\phi,\proj{\phi'})=\sqrt{1-\abs{\braket{\phi}{\phi'}}^2}$, and the
+        total-variation distance between the computational-basis
+        measurement distributions of $\phi$ and $\phi'$ is at most this
+        quantity.
+\end{enumerate}
+\end{fact}
+
+Item~(c) holds because $\abs{\tr(P(\rho-\sigma))}\le D(\rho,\sigma)$ for every
+$0\le P\le I$; take $P=\proj\psi$. Item~(d) follows from~(a) applied to the
+measurement channel.
+
+\subsubsection{Grover--Rudolph state preparation}
+\label{sec:gr}
+
+Let $p$ be a probability distribution on $\bits^n$. For a prefix
+$w\in\bits^j$, $0\le j\le n$, let
+$p_w=\sum_{z\in\bits^n:\,z_{\le j}=w}p_z$ be its mass, so that $p_\varnothing=1$
+and $p_w=p_{w0}+p_{w1}$. We use the real rotation of~\cite{FFM26}
+\[
+  \R(\alpha)=\begin{pmatrix}\cos\alpha&-\sin\alpha\\ \sin\alpha&\cos\alpha\end{pmatrix},
+  \qquad \R(\alpha)\ket0=\cos\alpha\ket0+\sin\alpha\ket1,
+  \qquad \R(\alpha)\R(\beta)=\R(\alpha+\beta),
+\]
+and the shorthand $\T_0(\alpha)=\cos\alpha$, $\T_1(\alpha)=\sin\alpha$.
+
+\begin{definition}[Grover--Rudolph angles and stages]
+\label{def:gr}
+For $w\in\bits^{j-1}$, $1\le j\le n$, the \emph{Grover--Rudolph angle} is
+\[
+  \theta_w=\arccos\sqrt{p_{w0}/p_w}\;\in[0,\pi/2]\quad\text{if }p_w>0,
+  \qquad\theta_w=0\quad\text{if }p_w=0,
+\]
+so that $p_{wb}=p_w\,\T_b(\theta_w)^2$ for $b\in\bits$. More generally, for
+any family of angles $\vartheta=(\vartheta_w)_{w\in\bits^{<n}}$, the
+\emph{stage-$j$ unitary} is the uniformly controlled rotation
+\[
+  U_j(\vartheta)\;=\;\sum_{w\in\bits^{j-1}}\proj{w}\otimes\R(\vartheta_w)\otimes I_{2^{n-j}},
+\]
+which rotates qubit $j$ conditioned on the prefix held by qubits
+$1,\dots,j-1$ ($U_1(\vartheta)=\R(\vartheta_\varnothing)\otimes I$). We write
+$\ket{\psi(\vartheta)}=U_n(\vartheta)\cdots U_1(\vartheta)\ket{0^n}$.
+\end{definition}
+
+\begin{fact}[Amplitude formula; cf.~{\cite[Sec.~3]{FFM26}}]
+\label{fact:amplitude}
+For every family $\vartheta$,
+\[
+  \ket{\psi(\vartheta)}=\sum_{z\in\bits^n}\prod_{j=1}^n\T_{z_j}(\vartheta_{z_{<j}})\,\ket z .
+\]
+\end{fact}
+
+\begin{proof}
+By induction on $j$ one shows
+\[
+  U_j(\vartheta)\cdots U_1(\vartheta)\ket{0^n}
+  =\sum_{u\in\bits^j}\prod_{i\le j}\T_{u_i}(\vartheta_{u_{<i}})\ket{u}\ket{0^{n-j}},
+\]
+because the stage $U_j$ maps $\ket{w}\ket0\ket{0^{n-j}}$ to
+$\ket w\otimes\sum_b\T_b(\vartheta_w)\ket b\otimes\ket{0^{n-j}}$.
+\end{proof}
+
+\begin{fact}[Correctness of Grover--Rudolph~{\cite{GR02}}; {\cite[Secs.~2--3]{FFM26}}]
+\label{fact:gr}
+$\ket{\psi(\theta)}=\ket{\psi_p}:=\sum_z\sqrt{p_z}\ket z$.
+\end{fact}
+
+\begin{proof}
+Fix $z$. If $p_z>0$, all prefixes of $z$ have positive mass and
+$\T_{z_j}(\theta_{z_{<j}})=\sqrt{p_{z_{\le j}}/p_{z_{<j}}}$, so the product in
+\cref{fact:amplitude} telescopes to $\sqrt{p_z/p_\varnothing}=\sqrt{p_z}$. If
+$p_z=0$, let $j$ be minimal with $p_{z_{\le j}}=0$. Then $p_{z_{<j}}>0$ and
+$\T_{z_j}(\theta_{z_{<j}})^2=p_{z_{\le j}}/p_{z_{<j}}=0$, so the amplitude is
+$0$.
+\end{proof}
+
+Our prefix convention is the mirror image of the suffix convention
+of~\cite{FFM26}; the two are related by reversing the order of the qubits.
+The amplitudes in \cref{fact:amplitude} are nonnegative whenever all angles
+lie in $[0,\pi/2]$. We will use this repeatedly. The following is the
+stability theorem of~\cite{FFM26}, which we improve in \cref{cor:tv}.
+
+\begin{fact}[Angle stability {\cite[Sec.~4]{FFM26}}]
+\label{fact:ffm-tv}
+If $\abs{\vartheta_w-\theta_w}\le\eta$ for all $w$, then the measurement
+distribution $\widetilde p$ of $\psi(\vartheta)$ satisfies
+$\TV(p,\widetilde p)\le\min(1,n\eta)$.
+\end{fact}
+
+\paragraph{Finite-precision angles.}
+Fix $m\ge1$. We round each angle to the nearest multiple of $\pi/2^m$,
+with any fixed rule for ties:
+\begin{equation}
+  k_w=\operatorname{round}\!\big(2^m\theta_w/\pi\big)\in\{0,\dots,2^{m-1}\},\quad
+  \tth_w=\frac{\pi k_w}{2^m}\in\Big[0,\frac\pi2\Big],\quad
+  \abs{\tth_w-\theta_w}\le\eta:=\frac{\pi}{2^{m+1}}.
+  \label{eq:rounding}
+\end{equation}
+Since $k_w\le 2^{m-1}<2^m$, it is an $m$-bit integer
+$k_w=\sum_{i=1}^mk_{w,i}2^{m-i}$. We write
+$\ket{\tpsi}_Z=\ket{\psi(\tth)}_Z$ and
+$\widetilde p_z=\abs{\braket{z}{\tpsi}}^2$.
+The tilde denotes \emph{angle rounding}; $\ket{\tpsi}_Z$ contains no QRAM
+noise and is the reference state for our noise theorem.
+A rotation by an angle held in a
+register is implemented exactly by $m$ controlled rotations:
+\begin{equation}
+  \mathrm{Rot}\;:=\;\prod_{i=1}^m C_{B_i}\text{-}\R(\pi2^{-i}),\qquad
+  \mathrm{Rot}\,\big(\ket{k}_B\otimes\ket\phi\big)=\ket k_B\otimes\R(\pi k/2^m)\ket\phi ,
+  \label{eq:rot}
+\end{equation}
+because rotations add: $\prod_i\R(\pi2^{-i})^{k_i}=\R(\pi\sum_ik_i2^{-i})=\R(\pi k/2^m)$.
+
+\begin{remark}[Why we store angles rather than partial masses]
+\label{rem:angles}
+An alternative is to store $m$-bit approximations of the masses $p_w$, as in
+the tree data structure of~\cite{KP17}, and compute $\theta_w$ by reversible
+arithmetic. In that case a uniform angle error $O(2^{-m})$ does \emph{not}
+follow. The map $x\mapsto\arccos\sqrt x$ has unbounded derivative
+$-1/(2\sqrt{x(1-x)})$ at $x\in\{0,1\}$. Moreover, when $p_w=O(2^{-m})$ the
+ratio of the two $m$-bit numbers approximating $p_{w0}$ and $p_w$ can be off
+by $\Theta(1)$. Storing sufficiently accurate angles avoids both issues.
+There are $O(2^n)$ masses and angles to compute, and the memory occupies
+$O(m2^n)$ bits. The cost of evaluating and rounding the angles depends on
+the input representation and required numerical precision; an
+$O(2^n)$ operation count treats each such evaluation as a unit-cost operation.
+\end{remark}
+
+\subsubsection{QRAM and its noise resilience}
+\label{sec:qram}
+
+\paragraph{Ideal queries.}
+A memory is a function $x:\bits^d\to\bits^m$ (with $N=2^d$ cells holding
+$m$-bit words). The ideal QRAM query acts on an address register $A$ ($d$
+qubits) and a bus register $B$ ($m$ qubits) as
+\[
+  U_x\ket a_A\ket b_B=\ket a_A\ket{b\oplus x_a}_B ,
+\]
+and $\cU_x$ denotes the corresponding channel. Note that $U_x^2=I$.
+
+\paragraph{Bucket-brigade QRAM~\cite{GLM08a,GLM08b,HLGJ21}.}
+For single-bit memories ($m=1$), a bucket-brigade QRAM consists of a binary
+tree of $N-1$ routers, each a three-level system with a ``wait'' state
+$\ket\W$ and two active states $\ket0,\ket1$. All routers start in
+$\ket\W$, as do their incident and output modes. The address and bus
+qubits are encoded in the $\ket0,\ket1$ subspaces of three-level modes.
+A query proceeds in four steps.
+\begin{enumerate}
+  \item The address qubits are injected at the root one after the other.
+        Each is routed down the tree by the routers already activated and
+        then absorbed by the first waiting router it meets. This carves out
+        the path to cell $a$.
+  \item The bus qubit is routed along this path.
+  \item The bit $x_a$ is copied into the bus by the classically controlled
+        gate $\widetilde X=\ketbra10+\ketbra01+\proj\W$ at the leaves.
+        It flips the logical bus and leaves unoccupied modes in $\ket\W$
+        unchanged~\cite[App.~B]{HLGJ21}.
+  \item The bus and the address qubits are routed back out, in reverse
+        order.
+\end{enumerate}
+With suitable pipelining, the query is a circuit of depth $T=O(d)$
+\cite[App.~A]{HLGJ21}. An $m$-bit memory can be handled by $m$
+\emph{bit-plane} QRAMs, where the $i$-th stores
+$a\mapsto(x_a)_i$, writes to bus qubit $B_i$, and is queried in turn. The
+composition of the $m$ ideal bit-plane queries equals $U_x$.
+
+\paragraph{Noise model.}
+Following~\cite[Sec.~III]{HLGJ21}, at each of the $T$ time steps every
+router independently undergoes a \emph{stochastic mixed-unitary} channel
+\begin{equation}
+  \mathcal E(\rho)=(1-\gamma)\rho+\sum_{k\ge1}K_k\rho K_k^\dagger,
+  \qquad K_k^\dagger K_k\propto I ,
+  \label{eq:noise}
+\end{equation}
+with $\sum_{k\ge1}K_k^\dagger K_k=\gamma I$ and error probability
+$\gamma\in[0,1]$. Errors are independent across routers and time steps.
+The explicit identity component is part of the assumption: a small
+deterministic coherent rotation is not a rare stochastic error in this model.
+Examples include stochastic flips, dephasing and depolarizing noise.
+Inactive routers (those in $\ket\W$) are \emph{not}
+assumed to be noiseless. Gates are ideal, but this is relaxed
+in~\cite{HLGJ21}; see \cref{rem:extensions}. Expanding every channel into
+Kraus operators writes the noisy query as a mixture over \emph{error
+configurations} $c$, which record the Kraus operator applied to each router
+at each time step. Since every Kraus operator is proportional to a unitary,
+the probability $p(c)$ of a configuration does not depend on the input, and
+conditioned on $c$ the evolution is a unitary $V_c$. The structure
+established in~\cite[Sec.~III]{HLGJ21} is captured by the following
+definition.
+
+\begin{definition}[$\eps$-faithful noisy query]
+\label{def:faithful}
+Let $x:\bits^d\to\bits^m$. A \emph{noisy query} for $x$ is a channel on $A\otimes B$ of
+the form
+\[
+  \widetilde\cQ(\rho)=\sum_{c}p(c)\,\Tr_R\!\Big[V_c\big(\rho\otimes\proj{\W}_R\big)V_c^\dagger\Big],
+\]
+where $R$ comprises all internal registers (including routing modes and
+any auxiliary systems), initialized in a fixed pure state $\ket\W$,
+$p$ is a probability distribution over a finite set of configurations, and
+each $V_c$ is a unitary on $A\otimes B\otimes R$. For $0\le\eps\le1$, it is \emph{$\eps$-faithful}
+if for every configuration $c$ there are a set $g(c)\subseteq\bits^d$ of
+\emph{good addresses} and a unit vector $\ket{f_c}\in R$ such that
+\begin{equation}
+  V_c\ket a_A\ket b_B\ket\W_R=\ket a_A\ket{b\oplus x_a}_B\ket{f_c}_R
+  \qquad\text{for all }a\in g(c),\ b\in\bits^m,
+  \label{eq:faithful}
+\end{equation}
+and every address is good except with probability at most $\eps$:
+\[
+  \max_{a\in\bits^d}\ \Pr_{c\sim p}\big[a\notin g(c)\big]\;\le\;\eps .
+\]
+\end{definition}
+
+The essential features are that $\ket{f_c}$ depends neither on $a\in g(c)$
+nor on $b$, and that~\eqref{eq:faithful} holds for every bus value $b$. The
+first means the internal register is not entangled with the good branches.
+The second is needed both for the uncomputation step and in the proof of
+\cref{lem:diamond}. No assumption is made about the action of $V_c$ on bad
+addresses beyond unitarity.
+
+\paragraph{Logical input and output registers.}
+Our channel model has qubit address and bus registers. In a three-level
+implementation a faulty query can leave an output mode in $\ket\W$.
+We include a fixed ideal decoding channel at each query output: it
+preserves the entire logical subspace and maps the orthogonal wait state
+to $\ket0$. Its Kraus operators are
+$L_0=\ketbra00+\ketbra11$ and $L_1=\ketbra0\W$, with qubit output and qutrit
+input. This makes the noisy query a channel on the declared logical
+registers without altering any good branch. A unitary dilation of this
+decoder is absorbed into $V_c$ and $R$ in \cref{def:faithful}.
+All internal systems, including decoding ancillas, are reset between queries.
+
+\begin{fact}[Bucket-brigade faithfulness from~{\cite[Sec.~III and App.~B]{HLGJ21}}]
+\label{fact:hann}
+A single-bit bucket-brigade QRAM of depth $d$ and query time $T$, subject to
+the noise model~\eqref{eq:noise}, is an $\eps$-faithful noisy query with
+\[
+  \eps=1-(1-\gamma)^{Td}\;\le\;\gamma Td .
+\]
+\end{fact}
+
+\begin{proof}[Justification]
+The configurations $c$, the probabilities $p(c)$ and the unitaries $V_c$ are
+as described above. Following~\cite{HLGJ21}, address $a$ is \emph{good} for
+$c$ if none of the $d$ routers on the root-to-leaf path to $a$ ever
+undergoes an error $K_{k\ge1}$. Since errors are independent across routers
+and time steps, $\Pr_c[a\notin g(c)]=1-(1-\gamma)^{Td}$ for every $a$. The
+central observation of~\cite[Sec.~III]{HLGJ21} is that errors do not
+propagate from bad branches into good ones. Hence a query to $a\in g(c)$
+succeeds, and the final router state $\ket{f_c}$ is the same for all
+$a\in g(c)$. This is their decomposition
+$\ket{\Omega(c)}=(\sum_{a\in g(c)}\alpha_a\ket a\ket{x_a})\ket{f(c)}+\ket{\mathrm{bad}(c)}$.
+Hann et al.\ state this for the bus initialized in $\ket0$.\footnote{%
+The same argument applies verbatim to the bus initialized in $\ket1$. The
+routing operations move the bus by controlled-SWAPs that do not depend on
+its content, a good-branch query only ever touches routers and modes on the
+error-free path, and the copy gate $\widetilde X$ of~\cite[App.~B]{HLGJ21} is
+a classically controlled bit flip, so it maps $\ket b\mapsto\ket{b\oplus x_a}$.
+This also shows that $\ket{f_c}$ does not depend on $b$.}
+\end{proof}
+
+\begin{fact}[Query fidelity of bucket-brigade QRAM {\cite[Sec.~III]{HLGJ21}}]
+\label{fact:hann-fid}
+For every pure logical input, under~\eqref{eq:noise}, the query infidelity
+of the noisy bucket-brigade QRAM is at most
+$4\eps\le4\gamma Td=4\gamma T\log N=O(\gamma\log^2N)$.
+\Cref{lem:diamond,cor:hann-fidelity} prove a stronger statement, including
+inputs entangled with an arbitrary reference system.
+\end{fact}
+
+For comparison, in the fanout architecture every address qubit is
+entangled with all routers of its level, so a single router error can
+corrupt every branch. For standard local noise models this gives query
+infidelity of order $\gamma NT$ in the small-error regime~\cite[Sec.~II.A]{HLGJ21};
+it is not a lower bound for every noise channel and input.
+
+\subsubsection{The algorithm}
+\label{sec:algorithm}
+
+\begin{algo}[GR--QRAM]
+\label{alg:grqram}
+\leavevmode\\[2pt]
+\fbox{\begin{minipage}{0.96\linewidth}
+\textbf{Input:} a distribution $p$ on $\bits^n$ (as a table of $2^n$
+numbers) and a precision $m\ge1$.
+
+\smallskip\noindent
+\textbf{Classical preprocessing.} Compute all masses $p_w$, the angles
+$\theta_w$ (\cref{def:gr}) and the integers $k_w$ of~\eqref{eq:rounding}. For
+$j=2,\dots,n$ load the memory $M_j:\bits^{j-1}\to\bits^m$, $M_j(w)=k_w$, into
+a QRAM $\cQ_j$ of depth $j-1$, realized by $m$ bit-plane QRAMs.
+
+\smallskip\noindent
+\textbf{Registers.} Output $Z=Z_1\cdots Z_n$ and bus $B=B_1\cdots B_m$, all
+initialized to $\ket0$.
+
+\smallskip\noindent
+\textbf{Circuit.}
+\begin{enumerate}
+  \item Apply $\R(\tth_\varnothing)$ to $Z_1$.
+  \item For $j=2,\dots,n$:
+  \begin{enumerate}
+    \item[(a)] \emph{Compute:} query $\cQ_j$ with address register
+               $A=Z_1\cdots Z_{j-1}$ and bus $B$ ($m$ single-bit queries).
+    \item[(b)] \emph{Rotate:} apply $\mathrm{Rot}$ of~\eqref{eq:rot} with
+               control $B$ and target $Z_j$.
+    \item[(c)] \emph{Uncompute:} query $\cQ_j$ again ($m$ single-bit
+               queries).
+  \end{enumerate}
+  \item Output $Z$ (discard $B$).
+\end{enumerate}
+\end{minipage}}
+\end{algo}
+
+The algorithm makes $2(n-1)$ word queries, i.e.\ $2(n-1)m$ single-bit
+queries, and uses $(n-1)m+1$ (controlled) rotations. The memories hold
+$\sum_{j=2}^n2^{j-1}=2^n-2$ words in total, and the QRAMs use
+$m\sum_{j=2}^n(2^{j-1}-1)<m2^n$ routers.
+
+\pagebreak[3]
+\begin{assumption}[Noise]
+\label{ass:noise}
+\leavevmode
+\begin{enumerate}
+  \item[(N1)] Each of the $2(n-1)m$ single-bit queries is implemented by an
+        $\eps_q$-faithful noisy query (\cref{def:faithful}) with
+        $\eps_q\le\eps$. Its internal register is (re)initialized in
+        $\ket\W$ before the query.
+  \item[(N2)] Distinct queries have fresh noise environments and independent
+        error configurations. The noisy circuit is therefore the
+        composition of the noisy query channels (each
+        tensored with the identity on the registers it does not act on) and
+        the remaining gates.
+  \item[(N3)] Step~1, the rotations $\mathrm{Rot}$, and the logical
+        input/output interfaces are ideal. Internal-register resets are
+        exact; noise on stored output qubits between queries is neglected.
+        Additional gate and storage errors can be included as in
+        \cref{rem:extensions}.
+\end{enumerate}
+\end{assumption}
+
+The bus $B$ is retained between queries; it is not reset after a noisy
+uncomputation. In contrast, (N1) resets the internal register $R$, even
+between the compute and uncompute calls. Thus both calls are fresh
+implementations of the same XOR oracle, rather than inverses of the same
+realized faulty evolution. Initialization and reset costs are additional
+resources; the query count above excludes them.
+
+% ===========================================================================
+\section{Analysis}
+\label{sec:analysis}
+% ===========================================================================
+
+Throughout, $\ket{\tpsi}_Z=\ket{\psi(\tth)}_Z$ is the noiseless
+finite-precision reference, and $\rho=\rho_Z$ is the output of
+\cref{alg:grqram} with the same stored angles under \cref{ass:noise}.
+The original target $\ket{\psi_p}=\sum_z\sqrt{p_z}\ket z$ enters the
+separate discretization and total-error estimates. We set
+$\eta=\pi2^{-(m+1)}$ and omit the register subscript when unambiguous.
+
+\subsection{Correctness of the noiseless circuit}
+
+\begin{lemma}[Ideal correctness]
+\label{lem:ideal}
+If all queries are ideal, then \cref{alg:grqram} maps the initial state
+$\ket{0^n}_Z\ket{0^m}_B$ to $\ket{\tpsi}_Z\ket{0^m}_B$. More precisely, for
+$j\ge2$ the steps
+(a)--(c) of round $j$ map every state of the form $\ket\chi_Z\ket{0^m}_B$
+to $\big(U_j(\tth)\ket\chi\big)_Z\ket{0^m}_B$.
+\end{lemma}
+
+\begin{proof}
+By linearity it suffices to consider $\ket\chi=\ket w\ket\phi$ with
+$w\in\bits^{j-1}$ on $Z_{<j}$ and an arbitrary state $\ket\phi$ on
+$Z_j\cdots Z_n$. Then
+\[
+  \ket w\ket\phi\ket{0^m}\;\xmapsto{\text{(a)}}\;\ket w\ket\phi\ket{k_w}
+  \;\xmapsto{\text{(b)}}\;\ket w\,\big(\R(\tth_w)\otimes I\big)\ket\phi\,\ket{k_w}
+  \;\xmapsto{\text{(c)}}\;\ket w\,\big(\R(\tth_w)\otimes I\big)\ket\phi\,\ket{0^m},
+\]
+using~\eqref{eq:rot} with $\pi k_w/2^m=\tth_w$ and $k_w\oplus k_w=0$. This is
+$U_j(\tth)\ket w\ket\phi\ket{0^m}$. Step~1 is $U_1(\tth)$, so the circuit
+implements $U_n(\tth)\cdots U_1(\tth)$ on $Z$ and returns $B$ to $\ket{0^m}$.
+\end{proof}
+
+\subsection{Discretization error}
+
+This subsection compares the two \emph{noiseless} states
+$\ket{\psi_p}$ and $\ket{\tpsi}$. It quantifies the effect of rounding the
+angles and does not involve the noisy output $\rho$.
+
+\begin{lemma}[Overlap of Grover--Rudolph states]
+\label{lem:discretization}
+Let $\vartheta,\vartheta'$ be two families of angles in $[0,\pi/2]$ and let
+$\eta_j=\max_{w\in\bits^{j-1}}\abs{\vartheta_w-\vartheta'_w}$. Then
+\[
+  \braket{\psi(\vartheta)}{\psi(\vartheta')}\;\ge\;\prod_{j=1}^n\cos\eta_j .
+\]
+In particular, for the rounded angles~\eqref{eq:rounding},
+\[
+  1-F(\psi_p,\tpsi)\;\le\;1-\cos^{2n}\eta\;\le\;n\eta^2=\frac{\pi^2}{4}\,n\,4^{-m}.
+\]
+\end{lemma}
+
+\begin{proof}
+For $u\in\bits^j$ let
+$a_u=\prod_{i=1}^j\T_{u_i}(\vartheta_{u_{<i}})\T_{u_i}(\vartheta'_{u_{<i}})$,
+which is $\ge0$ because all angles lie in $[0,\pi/2]$. Let
+$A_j=\sum_{u\in\bits^j}a_u$. Then $A_0=1$ and, by \cref{fact:amplitude},
+$A_n=\braket{\psi(\vartheta)}{\psi(\vartheta')}$. Splitting $u=wb$,
+\[
+  A_j=\sum_{w\in\bits^{j-1}}a_w\sum_{b\in\bits}\T_b(\vartheta_w)\T_b(\vartheta'_w)
+     =\sum_{w\in\bits^{j-1}}a_w\cos(\vartheta_w-\vartheta'_w)
+     \;\ge\;\cos(\eta_j)\,A_{j-1},
+\]
+since $a_w\ge0$, $\abs{\vartheta_w-\vartheta'_w}\le\eta_j\le\pi/2$, and the
+cosine is decreasing on $[0,\pi/2]$. Iterating gives the first claim. For the
+second claim, take $\vartheta=\theta$ (so $\psi(\theta)=\psi_p$ by
+\cref{fact:gr}) and $\vartheta'=\tth$, with $\eta_j\le\eta$ by~\eqref{eq:rounding}.
+Then $F(\psi_p,\tpsi)=A_n^2\ge\cos^{2n}\eta\ge(1-\eta^2)^n\ge1-n\eta^2$, using
+$\cos^2\eta=1-\sin^2\eta\ge1-\eta^2$ and Bernoulli's inequality.
+\end{proof}
+
+The bound $1-\cos^{2n}\eta$ is attained in the limit by product
+distributions $p=\mathrm{Bern}(\sin^2t)^{\otimes n}$ with $t\uparrow\eta$. All their
+angles equal $t$ and are rounded down to $0$, so
+$F(\psi_p,\tpsi)=\cos^{2n}t$.
+
+\begin{corollary}[Improved total-variation stability]
+\label{cor:tv}
+Let $\vartheta'$ be an arbitrary family of real angles with
+$\abs{\vartheta'_w-\theta_w}\le\eta_j$ for all $w\in\bits^{j-1}$, and let
+$p'$ be the measurement distribution of $\psi(\vartheta')$. Then
+\[
+  \TV(p,p')\;\le\;\Big(1-\prod_{j=1}^n\cos^2\min(\eta_j,\tfrac\pi2)\Big)^{1/2}
+  \;\le\;\Big(\sum_{j=1}^n\eta_j^2\Big)^{1/2}
+  \;\le\;\sqrt n\,\max_j\eta_j .
+\]
+\end{corollary}
+
+\begin{proof}
+Let $\varphi(t)=\min_{k\in\mathbb Z}\abs{t-k\pi}\in[0,\pi/2]$. Then
+$\cos^2\varphi(t)=\cos^2t$ and $\sin^2\varphi(t)=\sin^2t$, $\varphi$ is
+$1$-Lipschitz, and $\varphi$ is the identity on $[0,\pi/2]$. By
+\cref{fact:amplitude}, $p'$ depends on the angles only through their squared
+cosines and sines, so $p'$ is also the distribution of $\psi(\varphi(\vartheta'))$.
+Moreover
+$\abs{\varphi(\vartheta'_w)-\theta_w}=\abs{\varphi(\vartheta'_w)-\varphi(\theta_w)}\le\min(\eta_j,\pi/2)$.
+By \cref{fact:distances}(d) and \cref{lem:discretization},
+$\TV(p,p')\le(1-\braket{\psi_p}{\psi(\varphi(\vartheta'))}^2)^{1/2}
+\le(1-\prod_j\cos^2\min(\eta_j,\pi/2))^{1/2}$. The remaining inequalities
+use $1-\prod_j(1-s_j)\le\sum_js_j$ for $s_j=\sin^2\min(\eta_j,\pi/2)\in[0,1]$, and
+$\sin^2\min(\eta_j,\pi/2)\le\min(\eta_j,\pi/2)^2\le\eta_j^2$.
+\end{proof}
+
+\Cref{fact:ffm-tv} gives $\TV(p,p')\le\sum_j\eta_j$, which is $n\eta$ for
+uniform errors. \Cref{cor:tv} replaces the $\ell_1$-norm of
+$(\eta_1,\dots,\eta_n)$ by its $\ell_2$-norm. This reflects the fact that
+angle errors at different levels perturb the state in orthogonal directions
+to first order.
+
+\subsection{Faithful queries are close to ideal in diamond norm}
+
+\begin{lemma}[Faithfulness implies linear diamond-norm closeness]
+\label{lem:diamond}
+Let $\widetilde\cQ$ be an $\eps$-faithful noisy query for $x$. For every
+pure state $\ket\Psi$ on $A\otimes B\otimes E$, where $E$ is an arbitrary
+reference system, let $\ket\Phi=(U_x\otimes I_E)\ket\Psi$ and
+$\eps_\Psi=\sum_a\norm{(\bra a\otimes I)\ket\Psi}^2\Pr_c[a\notin g(c)]\le\eps$.
+Then
+\[
+  \tnorm{(\widetilde\cQ\otimes\mathrm{id}_E)(\proj\Psi)-\proj\Phi}
+  \;\le\;4\sqrt{\eps\,\eps_\Psi}+4\eps_\Psi\;\le\;8\eps .
+\]
+Consequently $\frac12\dnorm{\widetilde\cQ-\cU_x}\le4\eps$.
+\end{lemma}
+
+\begin{proof}
+Fix a configuration $c$. Let $P_c=\sum_{a\in g(c)}\proj a_A\otimes I_{BE}$ and
+$\Pbar_c=I-P_c$. Both commute with $U_x\otimes I_E$, which is block-diagonal
+in the address. Let $s_c=\norm{\Pbar_c\Psi}=\norm{\Pbar_c\Phi}$, so that
+$\E_c[s_c^2]=\eps_\Psi$.
+
+\emph{Structure of $V_c\ket\Psi\ket\W$.} By~\eqref{eq:faithful} and linearity
+(and because $V_c$ acts trivially on $E$), $V_c$ maps $P_c\ket\Psi\ket\W$ to
+$(P_c\ket\Phi)\ket{f_c}$. More generally, it maps the subspace
+$\mathrm{ran}(P_c)\otimes\ket\W$ \emph{onto} $\mathrm{ran}(P_c)\otimes\ket{f_c}$:
+here we use that~\eqref{eq:faithful} holds for all $b$ and that
+$b\mapsto b\oplus x_a$ is a bijection. Let $\ket{\beta_c}=V_c(\Pbar_c\ket\Psi\ket\W)$.
+Since $\Pbar_c\ket\Psi\ket\W\perp\mathrm{ran}(P_c)\otimes\ket\W$ and $V_c$ is unitary,
+$\ket{\beta_c}\perp\mathrm{ran}(P_c)\otimes\ket{f_c}$. Write
+$\ket{\beta_c}=\ket{b_c}\ket{f_c}+\ket{\beta_c^\perp}$ with
+$\ket{b_c}=(I\otimes\bra{f_c}_R)\ket{\beta_c}$ and
+$(I\otimes\bra{f_c})\ket{\beta^\perp_c}=0$. The orthogonality just shown says
+$P_c\ket{b_c}=0$. Moreover $\norm{b_c}^2+\norm{\beta_c^\perp}^2=\norm{\beta_c}^2=s_c^2$.
+
+\emph{Output under configuration $c$.} We have
+$V_c\ket\Psi\ket\W=\ket{u_c}\ket{f_c}+\ket{\beta_c^\perp}$ with
+$\ket{u_c}=P_c\ket\Phi+\ket{b_c}$. Taking the partial trace over $R$ in an
+orthonormal basis containing $\ket{f_c}$, the cross terms vanish and
+\[
+  \Tr_R\big[V_c(\proj\Psi\otimes\proj\W)V_c^\dagger\big]=\proj{u_c}+\sigma_c,
+  \qquad\sigma_c=\Tr_R\proj{\beta_c^\perp}\succeq0,\quad\tr\sigma_c=s_c^2-\norm{b_c}^2 .
+\]
+Write $\ket{u_c}=\ket\Phi+\ket{d_c}$ with $\ket{d_c}=\ket{b_c}-\Pbar_c\ket\Phi$.
+Then $P_c\ket{d_c}=0$ and $\norm{d_c}\le\norm{b_c}+s_c\le2s_c$.
+
+\emph{Averaging over $c$.} The output is
+$\rho_{\mathrm{out}}=\E_c[\proj{u_c}+\sigma_c]$, hence
+\[
+  \rho_{\mathrm{out}}-\proj\Phi
+  =\ket\Phi\!\bra{\bar d}+\ket{\bar d}\!\bra\Phi+\E_c\big[\proj{d_c}+\sigma_c\big],
+  \qquad\ket{\bar d}:=\E_c\ket{d_c}.
+\]
+For the last term,
+$\tnorm{\E_c[\proj{d_c}+\sigma_c]}\le\E_c[\norm{d_c}^2+\tr\sigma_c]
+\le\E_c[(\norm{b_c}+s_c)^2+s_c^2-\norm{b_c}^2]=\E_c[2\norm{b_c}s_c+2s_c^2]\le4\eps_\Psi$.
+For the first two terms, which have trace norm at most $2\norm{\bar d}$, fix a
+unit vector $\ket y$. Since $\ket{d_c}\in\mathrm{ran}(\Pbar_c)$, the
+Cauchy--Schwarz inequality gives
+\[
+  \abs{\braket{y}{\bar d}}=\big|\E_c\braket{\Pbar_cy}{d_c}\big|
+  \le\big(\E_c\norm{\Pbar_cy}^2\big)^{1/2}\big(\E_c\norm{d_c}^2\big)^{1/2}
+  \le\sqrt{\eps}\cdot2\sqrt{\eps_\Psi},
+\]
+because $\E_c\norm{\Pbar_cy}^2=\sum_a\norm{(\bra a\otimes I)y}^2\Pr_c[a\notin g(c)]\le\eps$.
+Hence $\norm{\bar d}\le2\sqrt{\eps\eps_\Psi}$, and altogether
+$\tnorm{\rho_{\mathrm{out}}-\proj\Phi}\le4\sqrt{\eps\eps_\Psi}+4\eps_\Psi\le8\eps$.
+Mixed inputs follow by convexity of the trace norm, and taking
+$E\cong A\otimes B$ gives the diamond-norm bound.
+\end{proof}
+
+\begin{samepage}
+\begin{corollary}[Query fidelity~\cite{HLGJ21}]
+\label{cor:hann-fidelity}
+For every input $\ket\Psi$,
+$1-F(\Phi,(\widetilde\cQ\otimes\mathrm{id})(\proj\Psi))\le4\eps$. For
+bucket-brigade QRAM, this is $1-F\le4\gamma Td$ by \cref{fact:hann}.
+\end{corollary}
+
+\begin{proof}
+Combine \cref{lem:diamond} with \cref{fact:distances}(c).
+\end{proof}
+\end{samepage}
+
+\begin{remark}[Why \cref{lem:diamond} is not automatic]
+\label{rem:sqrt}
+If a channel $\mathcal N$ and a unitary channel $\cU$ satisfy
+$1-F(U\Psi,(\mathcal N\otimes\mathrm{id})(\Psi))\le\delta$ for all
+(entangled) inputs, the Fuchs--van de Graaf inequalities~\cite{FvdG99} only
+give $\frac12\dnorm{\mathcal N-\cU}\le\sqrt\delta$. This is tight: for
+$\mathcal N(\rho)=\R(\varphi)\rho\R(\varphi)^\dagger$ and $\cU=\mathrm{id}$ on
+one qubit with $0\le\varphi\le\pi/2$, the worst-case infidelity is
+$\sin^2\varphi$ while the diamond distance is $\sin\varphi$. Diamond
+distance obeys a linear composition bound. \Cref{lem:diamond} bounds it
+linearly in the faithfulness parameter $\eps$; it does not assert a
+two-sided equivalence with the actual query infidelity.
+\end{remark}
+
+Combining \cref{lem:diamond} with \cref{fact:distances}(b) gives the
+following general statement.
+
+\begin{corollary}[Algorithms with $k$ faithful queries]
+\label{cor:kquery}
+Let $\mathcal A$ be a quantum circuit with ideal gates and $k$ QRAM queries,
+and let $\widetilde{\mathcal A}$ be obtained by replacing the $i$-th query by
+an $\eps_i$-faithful noisy query, with independent noise. Then
+$\frac12\dnorm{\widetilde{\mathcal A}-\mathcal A}\le4\sum_{i=1}^k\eps_i$.
+\end{corollary}
+
+\subsection{Main theorem: QRAM noise}
+
+\begin{theorem}[QRAM noise relative to the finite-precision reference]
+\label{thm:main}
+Under \cref{ass:noise}, let $\rho$ be the output of \cref{alg:grqram}, and
+let $\ket{\tpsi}_Z$ be its output when all queries are ideal, using the
+same stored angles. Then
+\[
+  1-F(\tpsi,\rho)\;\le\;D(\rho,\proj{\tpsi})
+  \;\le\;4\sum_q\eps_q\;\le\;8(n-1)m\eps ,
+\]
+where the sum ranges over the $2(n-1)m$ single-bit queries.
+This bound holds for every $m\ge1$ and measures only QRAM noise.
+\end{theorem}
+
+\begin{proof}
+Let $\cC$ be the channel implemented by \cref{alg:grqram} with ideal
+queries, and $\widetilde\cC$ the one with noisy queries, both on $Z\otimes B$.
+The angle table is identical in the two circuits. By (N2) and (N3), their
+only differences are the $2(n-1)m$ single-bit query channels. Thus
+\cref{fact:distances}(b) and \cref{lem:diamond} give
+\[
+  \tfrac12\dnorm{\widetilde\cC-\cC}
+  \;\le\;\sum_q\tfrac12\dnorm{\widetilde\cQ_q-\cU_q}
+  \;\le\;4\sum_q\eps_q\;\le\;8(n-1)m\eps .
+\]
+By \cref{lem:ideal},
+$\cC(\proj{0^n}\otimes\proj{0^m})=\proj{\tpsi}\otimes\proj{0^m}$.
+Since $\rho=\Tr_B\widetilde\cC(\proj{0^n}\otimes\proj{0^m})$, contractivity
+(\cref{fact:distances}(a)) yields $D(\rho,\proj{\tpsi})\le4\sum_q\eps_q$.
+The infidelity bound follows from \cref{fact:distances}(c).
+\end{proof}
+
+There is no discretization term in this theorem: both circuits use the
+same finite-precision angles. In particular, when $\eps=0$ the output is
+exactly $\proj{\tpsi}$, even if $\ket{\tpsi}$ differs from $\ket{\psi_p}$.
+
+\subsection{Total error relative to the original distribution}
+
+To assess accuracy relative to the original distribution $p$, we now
+combine the noise theorem with the independent discretization estimate.
+
+\begin{corollary}[Total error: angle rounding and QRAM noise]
+\label{cor:total-error}
+Under \cref{ass:noise}, with angles rounded as in~\eqref{eq:rounding},
+\[
+  1-F(\psi_p,\rho)\;\le\;\big(1-\cos^{2n}\eta\big)+4\sum_q\eps_q
+  \;\le\;\frac{\pi^2}{4}\,n\,4^{-m}+8(n-1)m\eps .
+\]
+In particular, the total infidelity is $O(nm\eps)$ whenever
+$4^{-m}\le m\eps$. For $0<\eps\le1/2$ and
+$m=\lceil\frac12\log_2(1/\eps)\rceil$,
+\[
+  1-F(\psi_p,\rho)
+  \;\le\;n\eps\Big(\frac{\pi^2}{4}
+       +8\Big\lceil\tfrac12\log_2\tfrac1\eps\Big\rceil\Big)
+  \;=\;O\big(n\eps\log(1/\eps)\big).
+\]
+\end{corollary}
+
+\begin{proof}
+By \cref{fact:distances}(c),
+\[
+  1-F(\psi_p,\rho)
+  \;\le\;\underbrace{1-F(\psi_p,\tpsi)}_{\text{discretization infidelity}}
+       +\underbrace{D(\rho,\proj{\tpsi})}_{\text{QRAM-noise trace distance}}.
+\]
+Apply \cref{lem:discretization} to the first term and \cref{thm:main} to the
+second. This step uses the theorem's \emph{trace-distance} guarantee;
+infidelities do not in general obey a triangle inequality.
+For the stated choice of $m$, $4^{-m}\le\eps$ and
+$8(n-1)m\eps\le8nm\eps$, giving the last claim.
+\end{proof}
+
+Increasing $m$ suppresses the discretization contribution $O(n4^{-m})$
+exponentially, while the bound on the QRAM-noise contribution $O(nm\eps)$
+increases linearly with the number of bits fetched. This trade-off concerns
+accuracy relative to $\ket{\psi_p}$ and motivates choosing $m$ of order
+$\log(1/\eps)$ for small positive $\eps$. When $\eps=0$, QRAM noise vanishes
+but the discretization error relative to $\ket{\psi_p}$ can remain.
+Every displayed infidelity upper bound can also be capped at~$1$.
+
+For a prescribed \emph{total} infidelity $0<\delta<1$, a sufficient choice is
+\[
+  m\ge\max\!\left\{1,\left\lceil\frac12\log_2
+       \frac{\pi^2n}{2\delta}\right\rceil\right\},
+  \qquad \eps\le\frac{\delta}{16(n-1)m}\quad(n\ge2).
+\]
+Each contribution in \cref{cor:total-error} is then at most $\delta/2$.
+For $n=1$ there are no QRAM queries, so the precision condition alone suffices.
+
+\subsection{Instantiation with bucket-brigade QRAM}
+
+\begin{corollary}[Bucket-brigade QRAM: noise and total error]
+\label{cor:bb}
+Under \cref{ass:noise}, suppose every bit-plane QRAM in \cref{alg:grqram}
+is a bucket-brigade QRAM subject to~\eqref{eq:noise} with rate $\gamma$,
+and a depth-$d$ query takes $T(d)\le\tau d$ time steps for a constant
+$\tau$~\cite[App.~A]{HLGJ21}. Relative to the noiseless finite-precision state,
+\[
+  1-F(\tpsi,\rho)\;\le\;D(\rho,\proj{\tpsi})
+  \;\le\;8m\gamma\tau\sum_{k=1}^{n-1}k^2
+  \;\le\;\frac83\,\tau m\gamma n^3 .
+\]
+Relative to the original target distribution,
+\[
+  1-F(\psi_p,\rho)
+  \;\le\;\frac{\pi^2}{4}\,n\,4^{-m}+\frac83\,\tau m\gamma n^3 .
+\]
+\end{corollary}
+
+\begin{proof}
+The QRAM $\cQ_j$ has depth $d_j=j-1$. By \cref{fact:hann}, each of its $2m$
+single-bit queries (compute and uncompute) is $\eps_j$-faithful with
+$\eps_j\le\gamma T(d_j)d_j\le\gamma\tau(j-1)^2$.
+\Cref{thm:main} therefore gives
+$D(\rho,\proj{\tpsi})\le4\sum_{j=2}^n2m\eps_j
+\le8m\gamma\tau\sum_{k=1}^{n-1}k^2$.
+Use $\sum_{k=1}^{n-1}k^2=(n-1)n(2n-1)/6\le n^3/3$ for the noise bound,
+and \cref{cor:total-error} for the total-error bound.
+\end{proof}
+
+Under the stated assumptions, $\gamma\tau mn^3\to0$ suffices for
+vanishing error relative to $\ket{\tpsi}$ as $n\to\infty$.
+Vanishing error relative to $\ket{\psi_p}$ additionally requires
+$n4^{-m}\to0$. For example, $m\ge(\frac12+\alpha)\log_2n$ for fixed
+$\alpha>0$ makes the discretization contribution $O(n^{-2\alpha})$;
+$m=\Theta(\log n)$ alone is insufficient without specifying the constant.
+For fanout QRAM, the corresponding single-query noise estimate for $\cQ_j$
+is $O(\gamma2^{j-1}T)$ in the small-error regime~\cite[Sec.~II.A]{HLGJ21}.
+
+\subsection{Tightness and the limits of query infidelity}
+
+Both examples below have exactly representable angles, so
+$\ket{\tpsi}=\ket{\psi_p}$. Their output errors are entirely due to the
+queries, and we state them relative to $\ket{\tpsi}$.
+
+\begin{proposition}[Tightness of the QRAM-noise bound]
+\label{prop:tight}
+For all $n\ge2$, $m\ge1$ and $0\le\eps\le1/(4(n-1)m)$ there are a
+distribution $p$ and $\eps$-faithful noisy single-bit queries such that the
+output of \cref{alg:grqram} satisfies $1-F(\tpsi,\rho)\ge(n-1)m\eps$.
+Hence the bound of \cref{thm:main} is tight up to a factor of $8$ in
+this abstract model. This does not establish optimality of the physical
+bucket-brigade bound in \cref{cor:bb}.
+\end{proposition}
+
+\begin{proof}
+Let $p$ be the point mass on $0^n$. Then $\theta_w=0$ for all $w$, so
+$\tth=\theta$, $\ket{\tpsi}=\ket{\psi_p}=\ket{0^n}$, and all memories are identically
+zero, so every ideal query is the identity. Let each single-bit query be the
+following noisy query, with internal register $R$ untouched. With
+probability $1-\eps$ it is the identity ($g=\bits^{j-1}$, $f=\W$); with
+probability $\eps$ it applies $X$ to $Z_1$, which belongs to the address
+register of every query ($g=\emptyset$). This is $\eps$-faithful. The bus is
+never written, so every $\mathrm{Rot}$ acts as the identity, and step~1 is
+$\R(0)=I$. The output is therefore $\ket{0^n}$ if an even number of the
+$k=2(n-1)m$ queries erred, and $\ket{10^{n-1}}$ otherwise. Hence
+$F(\tpsi,\rho)=\Pr[\text{even}]=\frac12(1+(1-2\eps)^k)$, and with $x=2\eps k\le1$,
+\[
+  1-F(\tpsi,\rho)=\tfrac12\big(1-(1-2\eps)^k\big)\ge\tfrac12\big(1-e^{-x}\big)\ge\tfrac{x}{4}=(n-1)m\eps ,
+\]
+using $1-e^{-x}\ge x-x^2/2\ge x/2$ for $x\in[0,1]$.
+\end{proof}
+
+\begin{proposition}[Per-query infidelity does not suffice]
+\label{prop:necessity}
+For every $n\ge2$ and $0<\delta\le\pi/(4(n-1))$ there are a distribution $p$
+and noisy implementations of the word queries of \cref{alg:grqram} such that
+\begin{itemize}
+  \item every noisy query has worst-case infidelity at most $\sin^2\delta$
+        (over all inputs, including entangled ones), but
+  \item $1-F(\tpsi,\rho)=\sin^2\!\big(2(n-1)\delta\big)\ge\frac{16}{\pi^2}(n-1)^2\sin^2\delta$.
+\end{itemize}
+\end{proposition}
+
+\begin{proof}
+Let $p$ be the point mass on $0^n$, so all ideal queries are the identity, as
+in the previous proof. Let each noisy word query apply the unitary
+$\R(\delta)$ to $Z_1$. Since $\R(\delta)=\cos\delta\,I-i\sin\delta\,Y$ and
+$Y$ is Hermitian, $\operatorname{Re}\bra\chi(\R(\delta)\otimes I)\ket\chi=\cos\delta$
+for every unit vector $\ket\chi$. So the infidelity of each query is at most
+$\sin^2\delta$, for every input. All $\mathrm{Rot}$ steps act trivially, and the
+$2(n-1)$ rotations accumulate:
+$\rho=\proj{\R(2(n-1)\delta)\,0}\otimes\proj{0^{n-1}}$, so
+$1-F(\tpsi,\rho)=\sin^2(2(n-1)\delta)$. Since $2(n-1)\delta\le\pi/2$ and
+$\sin t\ge2t/\pi$ on $[0,\pi/2]$, we get
+$\sin(2(n-1)\delta)\ge\frac{4}{\pi}(n-1)\delta\ge\frac4\pi(n-1)\sin\delta$.
+\end{proof}
+
+The coherent error of \cref{prop:necessity} acts on \emph{every} address,
+so it is not $\eps$-faithful for any $\eps<1$. Indeed, a unitary channel
+has rank-one Choi matrix, so every nonzero channel in any convex
+decomposition must be that same unitary channel. No configuration can
+therefore have a good address for this nontrivial rotation. This example
+shows that some additional structure beyond per-query infidelity is needed;
+faithfulness is one sufficient condition, rather than a necessary condition
+for every linearly stable query family.
+
+\subsection{Extensions}
+
+\begin{remark}[Further noise sources and variants]
+\label{rem:extensions}
+\leavevmode
+\begin{enumerate}
+  \item \emph{Noise outside the QRAM.} If each of the $(n-1)m+1$ rotations
+        is implemented by a channel within diamond distance $\eps_g$ of the
+        ideal gate, the same proof (\cref{fact:distances}(b)) adds at most
+        $((n-1)m+1)\eps_g\le nm\eps_g$ to the bound of \cref{thm:main}. The
+        same holds for idling noise on the bus or output qubits between queries, if it is
+        modelled as a channel close to the identity.
+  \item \emph{Other QRAM error sources.} The same argument applies to
+        stochastic initialization faults, mixed-unitary gate faults with
+        an identity component, and local correlated faults, provided each
+        configuration retains the common-environment, all-bus-input
+        property in~\eqref{eq:faithful}. Following~\cite[Sec.~III]{HLGJ21},
+        enlarge the bad set to include every path touched by a faulty
+        operation. A union bound gives $\eps\le\sum_{\ell\in\text{path}}\gamma_\ell$,
+        where $\ell$ ranges over the relevant fault locations. Bounded-size
+        local faults and one extra initialization layer change the
+        $O(\gamma Td)$ estimate only by constant factors. A single-query
+        fidelity extension alone does not establish the required channel property.
+  \item \emph{Single tree with $m$ bus qubits.} Instead of $m$ bit-plane
+        QRAMs one can route $m$ bus qubits through one tree. One expects
+        this to be $O(\gamma d(T+m))$-faithful, which would give
+        $O(\gamma n^2(n+m))$ in \cref{cor:bb}. Verifying the good-branch
+        structure for this variant is beyond the scope of this note.
+\end{enumerate}
+\end{remark}
+
+% ===========================================================================
+\section{Discussion and open problems}
+\label{sec:discussion}
+% ===========================================================================
+
+For independent stochastic mixed-unitary noise, with exact internal resets
+and ideal remaining operations, we showed that the noise resilience of
+bucket-brigade QRAM survives the prefix-controlled, multi-query structure
+of Grover--Rudolph state preparation. The main theorem bounds QRAM noise
+relative to the noiseless finite-precision output $\ket{\tpsi}$, linearly
+in the number of single-bit queries $2(n-1)m$. The separate total-error
+corollary compares $\rho$ with the original target $\ket{\psi_p}$ and adds
+the $O(n4^{-m})$ discretization contribution. Several questions remain.
+
+\begin{enumerate}
+  \item \emph{General CPTP and coherent noise.} Hann et al.'s extension
+        beyond~\eqref{eq:noise} is in~\cite[App.~D]{HLGJ21}. In general,
+        configuration probabilities can depend on the input and good
+        branches need not have an exactly common environment state.
+        Moreover, a bound linear in a local \emph{infidelity} parameter
+        cannot hold for arbitrary coherent errors: in a depth-one tree,
+        applying $e^{-i\varphi Z}$ to the router's logical subspace while
+        it holds the address induces the same phase error on the returned
+        address. Its worst-case infidelity is $\sin^2\varphi$, but its
+        diamond distance is $|\sin\varphi|$. A useful extension must
+        therefore specify an appropriate channel-distance parameter or
+        additional restrictions on coherent errors.
+  \item \emph{Temporally correlated noise and router reuse.} Assumptions (N1)
+        and (N2) require independent noise in distinct queries and routers that are
+        reset before every query. Can one tree be shared across the rounds,
+        e.g.\ by extending an already-routed path by one level per round
+        instead of re-routing from the root, without losing faithfulness?
+        Could this improve the $n^3$ dependence of \cref{cor:bb}?
+        The modified two-query construction in~\cite[Sec.~V and App.~B]{HLGJ21}
+        handles an arbitrary initial router state for a single query.
+        Applying it to successive queries would additionally require a
+        composable guarantee when routers retain correlations with the
+        algorithm's registers; its single-query fidelity bound does not
+        remove (N1)--(N2) here.
+  \item \emph{Lower bounds in the physical model.} \Cref{prop:tight} shows
+        tightness for the abstract model. Is the $O(m\gamma n^3)$ bound of
+        \cref{cor:bb} tight for bucket-brigade QRAM under natural noise
+        channels such as depolarizing noise? A numerical study along the
+        lines of~\cite[Sec.~IV]{HLGJ21}, simulating the full
+        Grover--Rudolph circuit, would be informative.
+  \item \emph{Error-corrected QRAM.} The logical-channel analysis
+        of~\cite[Sec.~VII]{HLGJ21} motivates applying the same composition
+        method to error-corrected routers. This requires proving logical
+        faithfulness, or bounding each logical query's diamond distance;
+        substituting a logical infidelity for $\eps$ is not sufficient.
+\end{enumerate}
+
+% ===========================================================================
+\begingroup
+\small
+\begin{thebibliography}{HLGJ21}
+
+\bibitem[AGJ$^+$15]{AGJ+15}
+S.~Arunachalam, V.~Gheorghiu, T.~Jochym-O'Connor, M.~Mosca, and P.~V.~Srinivasan.
+\newblock On the robustness of bucket brigade quantum {RAM}.
+\newblock \emph{New J. Phys.}, 17:123010, 2015.
+
+\bibitem[FFM26]{FFM26}
+A.~Falc\'o, D.~Falc\'o-Pomares, and H.~G.~Matthies.
+\newblock A rigorous and self-contained proof of the {G}rover--{R}udolph state
+  preparation algorithm.
+\newblock \href{https://arxiv.org/abs/2601.17930v2}{arXiv:2601.17930v2}, 2026.
+
+\bibitem[FvdG99]{FvdG99}
+C.~A.~Fuchs and J.~van~de~Graaf.
+\newblock Cryptographic distinguishability measures for quantum-mechanical
+  states.
+\newblock \emph{IEEE Trans. Inf. Theory}, 45(4):1216--1227, 1999.
+
+\bibitem[GLM08a]{GLM08a}
+V.~Giovannetti, S.~Lloyd, and L.~Maccone.
+\newblock Quantum random access memory.
+\newblock \emph{Phys. Rev. Lett.}, 100:160501, 2008.
+
+\bibitem[GLM08b]{GLM08b}
+V.~Giovannetti, S.~Lloyd, and L.~Maccone.
+\newblock Architectures for a quantum random access memory.
+\newblock \emph{Phys. Rev. A}, 78:052310, 2008.
+
+\bibitem[GR02]{GR02}
+L.~K.~Grover and T.~Rudolph.
+\newblock Creating superpositions that correspond to efficiently integrable
+  probability distributions.
+\newblock \href{https://arxiv.org/abs/quant-ph/0208112}{arXiv:quant-ph/0208112}, 2002.
+
+\bibitem[HLGJ21]{HLGJ21}
+C.~T.~Hann, G.~Lee, S.~M.~Girvin, and L.~Jiang.
+\newblock Resilience of quantum random access memory to generic noise.
+\newblock \href{https://doi.org/10.1103/PRXQuantum.2.020311}{\emph{PRX Quantum}, 2:020311}, 2021.
+\newblock \href{https://arxiv.org/abs/2012.05340v2}{arXiv:2012.05340v2}.
+
+\bibitem[KP17]{KP17}
+I.~Kerenidis and A.~Prakash.
+\newblock Quantum recommendation systems.
+\newblock In \emph{Proc. 8th Innovations in Theoretical Computer Science
+  Conference (ITCS)}, LIPIcs~67, pages 49:1--49:21, 2017.
+\newblock \href{https://arxiv.org/abs/1603.08675}{arXiv:1603.08675}.
+
+\bibitem[NC10]{NC10}
+M.~A.~Nielsen and I.~L.~Chuang.
+\newblock \emph{Quantum Computation and Quantum Information}.
+\newblock Cambridge University Press, 10th anniversary edition, 2010.
+
+\bibitem[Wat18]{Wat18}
+J.~Watrous.
+\newblock \emph{The Theory of Quantum Information}.
+\newblock Cambridge University Press, 2018.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}
